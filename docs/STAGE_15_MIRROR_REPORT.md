@@ -44,6 +44,29 @@
 3. вернёт default branch на `main`,
 4. проверит: `main` = `ad73bdf…`, число веток/тегов совпадает с upstream, `pre-mirror-initial` и ветка сессии сохранены, `LICENSE` доступен.
 
+## Результат публикации (2026-12-23, после ручного переключения default branch)
+
+1. Пользователь в GitHub UI переключил default branch на `pre-mirror-initial` (API это подтвердил).
+2. Ветка `main` удалена командой `git push origin --delete main` (без force).
+3. Upstream опубликован из локального зеркала явными refspec:
+   `git push <remote> 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'` — exit 0.
+   `git push --mirror` не использовался: `pre-mirror-initial` и ветка сессии сохранены, `refs/pull/*` не публиковались.
+
+Проверка после публикации (`git ls-remote` + GitHub API):
+
+- `main` = `ad73bdf87c3ba368a47b9b3ae78bde807cfb955e` — совпадает с upstream `main` (v3.1.1).
+- Тегов: 47 (все аннотированные; в `ls-remote` каждый виден дважды — объект тега и `^{}`), совпадает с upstream.
+- Веток upstream: 10; всего на remote 12 (`+ pre-mirror-initial`, `+ arena/b2bc2202-ru-marketplace-mcp`).
+- `pre-mirror-initial` = `a2ed23e8e6445d2a15ce33f15a92f7321655cd4d` — стартовый коммит сохранён.
+- `LICENSE` (1071 байт) и `SECURITY.md` (18047 байт) доступны на `NEK360/ru-marketplace-mcp` по ref `main`.
+
+## Оставшийся ручной шаг
+
+Default branch пока `pre-mirror-initial`: `PATCH /repos/...` (`default_branch=main`) снова отклонён
+интеграционным токеном (HTTP 403 `Resource not accessible by integration`).
+Пользователю нужно один раз в GitHub UI: **Settings → General → Default branch → `main` → Update**.
+
 ## Статус
 
-Зеркало **не опубликовано** (upstream-refs в `NEK360/ru-marketplace-mcp` ещё нет). Ожидается ручное переключение default branch.
+Зеркало опубликовано: история, ветки и теги upstream доступны в `NEK360/ru-marketplace-mcp`.
+Осталось только переключить default branch на `main` в интерфейсе GitHub.
