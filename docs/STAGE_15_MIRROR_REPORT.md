@@ -60,13 +60,14 @@
 - `pre-mirror-initial` = `a2ed23e8e6445d2a15ce33f15a92f7321655cd4d` — стартовый коммит сохранён.
 - `LICENSE` (1071 байт) и `SECURITY.md` (18047 байт) доступны на `NEK360/ru-marketplace-mcp` по ref `main`.
 
-## Оставшийся ручной шаг
+## Оставшийся ручной шаг — ВЫПОЛНЕН
 
-Default branch пока `pre-mirror-initial`: `PATCH /repos/...` (`default_branch=main`) снова отклонён
-интеграционным токеном (HTTP 403 `Resource not accessible by integration`).
-Пользователю нужно один раз в GitHub UI: **Settings → General → Default branch → `main` → Update**.
+Пользователь в GitHub UI переключил default branch на `main`. Проверка через API:
+`default_branch: "main"`, `HEAD` = `ad73bdf87c3ba368a47b9b3ae78bde807cfb955e`.
 
 ## Статус
 
-Зеркало опубликовано: история, ветки и теги upstream доступны в `NEK360/ru-marketplace-mcp`.
-Осталось только переключить default branch на `main` в интерфейсе GitHub.
+Зеркало полностью опубликовано и готово к использованию: `NEK360/ru-marketplace-mcp`
+содержит всю историю, 10 веток и 47 тегов upstream, `main` = закреплённый SHA
+`ad73bdf87c3ba368a47b9b3ae78bde807cfb955e`, MIT License сохранена.
+Следующий шаг Stage 15 — переключение submodule в BUYWISE на это зеркало.
