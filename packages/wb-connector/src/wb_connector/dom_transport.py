@@ -466,6 +466,7 @@ def parse_search_tile(tile: dict[str, Any]) -> dict[str, Any] | None:
         "in_stock": True if price is not None else (None if prices else False),
         "price_rub": price,
         "price_original_rub": crossed,
+        "image_url": tile.get("image_url") if isinstance(tile.get("image_url"), str) and tile.get("image_url", "").startswith("https://") else None,
         "wallet_price_rub": wallet,
         "price_kind": "regular" if regular is not None else ("wallet" if wallet is not None else ""),
         "delivery": delivery,
