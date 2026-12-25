@@ -506,3 +506,30 @@ async def test_avito_photo_enrichment_failure_does_not_drop_the_offer(monkeypatc
 
     assert len(offers) == 1
     assert offers[0].image_url == ""
+
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
+async def test_avito_enrichment_rejects_signed_gallery_urls(monkeypatch):
+    class FakeAvito:
+        async def avito_search(self, **kwargs):
+            return SimpleNamespace(
+                items=[
+                    SimpleNamespace(
+                        item_id=1234567890,
+                        title="Объявление",
+                        seller_name="",
+                        price_rub=15000,
+                        url="https://www.avito.ru/moskva/category/item_1234567890",
+                        image_url=None,
+                    )
+                ],
+                location_id="637640",
+            )
+
+        async def avito_card(self, **kwargs):
+            return SimpleNamespace(image_url="https://90.img.avito.st/photo.jpg?token=short-lived")
+
+    monkeypatch.setitem(server.SOURCES, "avito", FakeAvito())
+    offers = await server._search_avito("наушники", 5)
+
+    assert len(offers) == 1
+    assert offers[0].image_url == ""
