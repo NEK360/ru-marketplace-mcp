@@ -21,7 +21,7 @@ Moved verbatim out of server.py (move-only); server.py re-imports every name, so
 # _seller_profile_url: Validate Avito-only profile URLs or expand bare or kind-prefixed seller ids.
 # seller_handle: The seller id avito_seller opens as the same profile (bare, or brands/<id> / user/<id>).
 # _raise_for_search_error: Classify HTTP200 JSON challenge/rate/upstream errors from envelope metadata only.
-# _parse_search_items: Require a known items list (including []); normalize listings, dates, places and nullable prices;
+# _parse_search_items: Require a known items list (including []); normalize listings, dates, places, safe HTTPS photo URLs and nullable prices;
 #                      a sale discount gives the price paid plus old_price_rub/discount_percent (item_state).
 # END_MODULE_MAP
 
