@@ -37,6 +37,7 @@ SEARCH_EXTRACTED = {
             "shop_name": "苹果官方旗舰店",
             "location": None,
             "sales": "2000+人付款",
+            "image_url": "https://img.alicdn.com/imgextra/i1/123/O1CN01photo.jpg",
             "url": "https://item.taobao.com/item.htm?id=123456789012",
         },
         {
@@ -108,6 +109,7 @@ async def test_search_parses_items(monkeypatch):
     assert first.item_id == "123456789012"
     assert first.price_cny == 9999.0
     assert first.sales == "2000+人付款"
+    assert first.image_url == "https://img.alicdn.com/imgextra/i1/123/O1CN01photo.jpg"
     assert result.tier_used == "cdp"
 
 
