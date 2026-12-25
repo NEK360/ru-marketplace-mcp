@@ -25,6 +25,7 @@ SEARCH_EXTRACTED = {
             "price_text": "52 999₽",
             "old_price_text": "62 999",
             "price_texts": {"attached": ["52 999₽"], "other": ["62 999"]},
+            "image_url": "https://cdn.citilink.ru/images/product/5f4dcc3b5aa764d61d8327de.jpg",
             "url": "https://www.citilink.ru/product/5f4dcc3b5aa764d61d8327de/noutbuk-lenovo/",
         },
         {
@@ -71,6 +72,7 @@ async def test_search_parses_tiles(monkeypatch):
     assert result.count == 2
     assert result.items[0].product_id == "5f4dcc3b5aa764d61d8327de"
     assert result.items[0].price_rub == 52999.0
+    assert result.items[0].image_url == "https://cdn.citilink.ru/images/product/5f4dcc3b5aa764d61d8327de.jpg"
 
 
 async def test_search_a_pricelss_tile_is_none_never_zero(monkeypatch):
