@@ -369,3 +369,47 @@ def test_a_lazy_load_placeholder_is_not_an_image_url(source, placeholder):
     tile = dict(payload["items"][0], image_url=placeholder)
     parser = native._item_from_payload if source == "aliexpress" else native._search_item_from_tile
     assert parser(tile).image_url == ""
+
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
+@pytest.mark.parametrize(
+    ("source", "tool", "model_module", "response_type", "item_type", "item_fields", "image_url"),
+    [
+        (
+            "avito", "avito_search", "avito_connector.models_output", "AvitoSearchResponse", "AvitoSearchItemOut",
+            {"item_id": 1234567890, "title": "Наушники Sony", "price_rub": 15000, "url": "https://www.avito.ru/item_1234567890"},
+            "https://img.avito.st/primary.jpg",
+        ),
+        (
+            "taobao", "taobao_search", "taobao_connector.models_output", "TaobaoSearchResponse", "TaobaoSearchItemOut",
+            {"item_id": "123456789012", "title": "Headphones", "price_cny": 500, "url": "https://item.taobao.com/item.htm?id=123456789012"},
+            "https://img.alicdn.com/product/primary.jpg",
+        ),
+        (
+            "lamoda", "lamoda_search", "lamoda_connector.models_output", "LamodaSearchResponse", "LamodaSearchItemOut",
+            {"sku": "MP002XM1RMM3", "title": "Кроссовки", "price_rub": 5000, "url": "https://www.lamoda.ru/p/mp002xm1rmm3/"},
+            "https://a.lmcdn.ru/product/primary.jpg",
+        ),
+        (
+            "citilink", "citilink_search", "citilink_connector.models_output", "CitilinkSearchResponse", "CitilinkSearchItemOut",
+            {"product_id": "5f4dcc3b5aa764d61d8327de", "title": "Ноутбук", "price_rub": 50000, "url": "https://www.citilink.ru/product/5f4dcc3b5aa764d61d8327de/"},
+            "https://cdn.citilink.ru/product/primary.jpg",
+        ),
+        (
+            "nix", "nix_search", "nix_connector.models_output", "NixSearchResponse", "NixProduct",
+            {"good_id": "756942", "title": "Intel CPU", "price_rub": 28509, "in_stock": True, "url": "https://www.nix.ru/autocatalog/intel/CPU_756942.html"},
+            "https://static.nix.ru/images/products/756942.jpg",
+        ),
+    ],
+)
+async def test_new_native_connector_photo_reaches_compare_offer(
+    monkeypatch, source, tool, model_module, response_type, item_type, item_fields, image_url
+):
+    """The new native image field survives the source model, adapter and compare response."""
+    module = importlib.import_module(model_module)
+    item = getattr(module, item_type)(**{**item_fields, "image_url": image_url})
+    response_cls = getattr(module, response_type)
+    response = response_cls(items=[item])
+    result = await _compare(monkeypatch, source, tool, response)
+
+    assert len(result.offers) == 1
+    assert result.offers[0].image_url == image_url
