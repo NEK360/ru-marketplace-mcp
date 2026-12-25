@@ -23,7 +23,7 @@ Run: uv run python scripts/gen_tools_doc.py [--check]
 # START_MODULE_CONTRACT
 # PURPOSE: Generate docs/TOOLS.md and the README cost blocks from the three MCP profiles.
 # SCOPE: Offline in-process list_tools introspection; JSON-schema parameter rendering; deterministic output.
-# DEPENDS: FastMCP servers; stdlib argparse, asyncio, importlib, json, re; no network.
+# DEPENDS: FastMCP servers; stdlib argparse, asyncio, difflib, importlib, json, re; no network.
 # LINKS: M-TOOLSDOC; M-MARKETPLACE; M-COMPARE; M-OUTPUT-SCHEMA; R-DOCS-TOOLS.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import difflib
 import importlib
 import json
 import re
@@ -412,6 +413,16 @@ def check_outputs(root: Path) -> list[str]:
                 root / README_EN_PATH: STALE_README_EN,
             }
             problems.append(stale.get(path, STALE_DSH_README))
+            # Show the exact generated change in CI logs so a stale reference
+            # can be updated from evidence instead of guessing its measurements.
+            diff = difflib.unified_diff(
+                (actual or "").splitlines(keepends=True),
+                text.splitlines(keepends=True),
+                fromfile=f"actual/{path.relative_to(root)}",
+                tofile=f"expected/{path.relative_to(root)}",
+            )
+            for line in diff:
+                print(line, end="", file=sys.stderr)
     return problems
 
 
