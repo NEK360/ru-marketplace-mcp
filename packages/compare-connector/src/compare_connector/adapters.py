@@ -94,6 +94,7 @@ async def _search_wildberries(query: str, limit: int) -> list[MarketOffer]:
                 # total_quantity tells an unknown from a sold-out.
                 in_stock=item.in_stock if item.total_quantity is not None else None,
                 url=_wb_product_url(item.nm_id),
+                image_url=item.image_url,
             )
         )
         if decision.note:
@@ -221,6 +222,7 @@ async def _search_ozon(query: str, limit: int, *, in_stock_only: bool | None = N
                 in_stock=card_in_stock if (verified_tile and card_in_stock is not None) else tile_stock,
                 url=item.url or "",
                 image_url=getattr(item, "image_url", ""),
+                images=getattr(item, "images", []),
             )
         )
         if decision.note:

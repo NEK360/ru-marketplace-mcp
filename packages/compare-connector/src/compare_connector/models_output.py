@@ -32,6 +32,25 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from compare_connector.identity import OfferEvidence, ProductIdentity
 
 
+def _safe_search_image_url(value: object) -> str:
+    """Preserve unsigned source-provided HTTP(S) image URLs; never resolve paths."""
+    if not isinstance(value, str) or not value or re.search(r"[\s\\\\]", value):
+        return ""
+    url = "https:" + value if value.startswith("//") else value
+    try:
+        parts = urlsplit(url)
+        if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username or parts.password:
+            return ""
+        if any(
+            re.search(r"sig|token|expir|^(?:exp|auth|policy|credential|key-pair-id)$", key, re.IGNORECASE)
+            for key, _value in parse_qsl(parts.query, keep_blank_values=True)
+        ):
+            return ""
+    except ValueError:
+        return ""
+    return url
+
+
 # START_BLOCK_OUTPUT_MODELS
 class MarketOffer(BaseModel):
     """One offer, normalised across marketplaces so prices are comparable."""
@@ -104,7 +123,11 @@ class MarketOffer(BaseModel):
     url: str = Field(default="", description="Direct product URL.")
     image_url: str = Field(
         default="",
-        description="Product image URL from the existing search data; empty when unknown, signed or expiring. No image fetch.",
+        description="Primary product image URL from the existing search data; empty when unknown, signed or expiring. No image fetch.",
+    )
+    images: list[str] = Field(
+        default_factory=list,
+        description="Additional product image URLs supplied by the same marketplace offer, in source order.",
     )
     identity: ProductIdentity = Field(
         default_factory=ProductIdentity,
@@ -163,21 +186,22 @@ class MarketOffer(BaseModel):
     @classmethod
     def _search_image_url(cls, value: object) -> str:
         """R-COMPARE-IMAGE-URL: preserve unsigned HTTP(S) URLs; never resolve a relative path."""
-        if not isinstance(value, str) or not value or re.search(r"[\s\\]", value):
-            return ""
-        url = "https:" + value if value.startswith("//") else value
-        try:
-            parts = urlsplit(url)
-            if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username or parts.password:
-                return ""
-            if any(
-                re.search(r"sig|token|expir|^(?:exp|auth|policy|credential|key-pair-id)$", key, re.IGNORECASE)
-                for key, _ in parse_qsl(parts.query, keep_blank_values=True)
-            ):
-                return ""
-        except ValueError:
-            return ""
-        return url
+        return _safe_search_image_url(value)
+
+    @field_validator("images", mode="before")
+    @classmethod
+    def _search_image_urls(cls, value: object) -> list[str]:
+        """Keep a bounded, de-duplicated gallery from the exact same offer."""
+        if not isinstance(value, (list, tuple)):
+            return []
+        result: list[str] = []
+        seen: set[str] = set()
+        for candidate in value[:12]:
+            url = _safe_search_image_url(candidate)
+            if url and url not in seen:
+                seen.add(url)
+                result.append(url)
+        return result
 
     @model_validator(mode="after")
     def _mirror_rouble_price_into_native(self) -> MarketOffer:

@@ -178,6 +178,9 @@ def _card_item_dict(p: dict[str, Any]) -> dict[str, Any]:
         "in_stock": qty is not None and qty > 0 and cur_rub is not None,
         "price_rub": cur_rub,
         "price_original_rub": orig_rub,
+        # Preserve only an image URL explicitly supplied by WB, if this API
+        # response variant exposes one. Never derive an image path from nm_id.
+        "image_url": p.get("image_url", p.get("imageUrl", "")),
     }
 
 

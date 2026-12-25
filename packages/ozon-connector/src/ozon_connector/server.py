@@ -95,13 +95,10 @@ from ozon_connector.models_output import (
     OzonSelfcheckResponse,
 )
 from ozon_connector.parse import (
-    _coerce_review_item_id as _coerce_review_item_id,
-)
-from ozon_connector.parse import (
-    _parse_review_item as _parse_review_item,
-)
-from ozon_connector.parse import (
-    _parse_widgets as _parse_widgets,
+    _coerce_review_item_id,
+    _parse_review_item,
+    _parse_widgets,
+    _search_tile_image_urls,
 )
 from ozon_connector.parse import (
     _price_str_to_float as _price_str_to_float,
@@ -1155,11 +1152,9 @@ def _parse_search_tile(item: Any) -> dict[str, Any]:
             out["url"] = url
             out["canonical_path"] = canonical
             out["card_input"] = canonical
-    tile_image = item.get("tileImage")
-    images = tile_image.get("items") if isinstance(tile_image, dict) else None
-    first = images[0] if isinstance(images, list) and images else None
-    image = first.get("image") if isinstance(first, dict) and first.get("type") == "image" else None
-    out["image_url"] = image.get("link") if isinstance(image, dict) and isinstance(image.get("link"), str) else ""
+    image_urls = _search_tile_image_urls(item)
+    out["image_url"] = image_urls[0] if image_urls else ""
+    out["images"] = image_urls
     main_state = item.get("mainState") or []
     if not isinstance(main_state, list):
         main_state = []

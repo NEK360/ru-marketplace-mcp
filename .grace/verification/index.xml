@@ -922,8 +922,11 @@
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_fixture_image_reaches_compare_offer" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_image_url_is_additive_and_empty_by_default" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_malformed_image_payload_stays_empty" requirements="R-COMPARE-IMAGE-URL" />
+    <test file="packages/compare-connector/tests/test_image_url.py" name="test_market_offer_gallery_deduplicates_and_rejects_signed_or_relative_urls" requirements="R-COMPARE-IMAGE-URL" />
+    <test file="packages/compare-connector/tests/test_image_url.py" name="test_ozon_gallery_images_reach_compare_offer" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_unsupported_source_image_stays_empty" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_url_policy_on_a_captured_tile" requirements="R-COMPARE-IMAGE-URL" />
+    <test file="packages/compare-connector/tests/test_image_url.py" name="test_wb_dom_image_url_reaches_compare_offer" requirements="R-COMPARE-IMAGE-URL" />
   </requirement>
   <requirement id="R-COMPARE-LANDED-DUTY" kind="requirement" state="tested">
     <test file="packages/compare-connector/tests/test_customs_duty_landed.py" name="test_aliexpress_from_2027_applies_22_percent_vat_without_eur_rate" requirements="R-COMPARE-LANDED-DUTY,R-COMPARE-LANDED-DUTY.aliexpress" />
