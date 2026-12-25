@@ -352,6 +352,7 @@ def _search_item_from_tile(tile: dict[str, Any]) -> LamodaSearchItemOut:
         price_rub=price,
         old_price_rub=old_price,
         url=tile.get("url"),
+        image_url=tile.get("image_url"),
     )
 
 
