@@ -98,8 +98,12 @@ from ozon_connector.parse import (
     _coerce_review_item_id,
     _parse_review_item,
     _parse_widgets,
-    _price_str_to_float as _price_str_to_float,
     _search_tile_image_urls,
+)
+from ozon_connector.parse import (
+    _price_str_to_float as _price_str_to_float,
+)
+from ozon_connector.parse import (
     _ts_to_iso as _ts_to_iso,
 )
 from ozon_connector.seller import seller_id as parse_seller_id
