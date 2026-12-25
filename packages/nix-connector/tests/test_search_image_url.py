@@ -61,6 +61,7 @@ def test_search_row_ignores_placeholder_and_data_uri_images() -> None:
     assert result is not None
     assert result["image_url"] is None
 
+
 def test_search_row_supports_data_original_src() -> None:
     row = (
         '<a class="t" href="/autocatalog/intel/CPU_756942.html">Intel CPU</a>'
