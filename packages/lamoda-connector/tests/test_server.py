@@ -37,6 +37,7 @@ SEARCH_EXTRACTED = {
             "brand": None,
             "price_rub": 12990.0,
             "old_price_rub": 16990.0,
+            "image_url": "https://a.lmcdn.ru/product/M/P/MP002XM1RMM3_1.jpg",
             "url": "https://www.lamoda.ru/p/mp002xm1rmm3/",
         },
         {
@@ -126,6 +127,7 @@ async def test_search_parses_tiles(monkeypatch):
     result = await server.lamoda_search("кроссовки")
 
     assert result.count == 2
+    assert result.items[0].image_url == "https://a.lmcdn.ru/product/M/P/MP002XM1RMM3_1.jpg"
     assert result.items[0].sku == "MP002XM1RMM3"
     assert result.items[0].price_rub == 12990.0
 
