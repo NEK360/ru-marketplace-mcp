@@ -76,6 +76,7 @@ class NixProduct(BaseModel):
         description="Raw NIX availability badge ('ЕСТЬ' for immediate stock, or supply date like '08.12').",
     )
     url: str = Field(default="", description="Canonical product card URL on https://www.nix.ru.")
+    image_url: str | None = Field(default=None, description="Primary product thumbnail from NIX FastSearch, restricted to the NIX image CDN.")
 
 
 class NixSearchResponse(BaseModel):
