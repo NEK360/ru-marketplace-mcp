@@ -301,6 +301,7 @@ async def test_unsupported_source_image_stays_empty(monkeypatch, source):
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
+# The WB image URL is sourced from the rendered tile, then preserved by the shared compare adapter.
 async def test_wb_dom_image_url_reaches_compare_offer(monkeypatch):
     from wb_connector.models_output import WbCardItem, WbSearchResponse
 
