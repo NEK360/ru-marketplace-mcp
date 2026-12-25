@@ -328,7 +328,7 @@ _SEARCH_EXTRACT_TEMPLATE = """
         const imageRaw = img && (img.currentSrc || img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-lazy-src') || img.getAttribute('data-original'));
         let imageUrl = null;
         try {
-            const parsedImage = new URL(imageRaw || '', location.href);
+            const parsedImage = new URL(imageRaw || '', window.location.href);
             if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password) imageUrl = parsedImage.href;
         } catch (_) {}
         out.push({
