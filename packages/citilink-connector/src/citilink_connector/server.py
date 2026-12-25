@@ -210,13 +210,31 @@ _SEARCH_EXTRACT_TEMPLATE = """
         const oldPriceEl = selectRegularPriceEl(card, '[data-meta-name="Snippet__old-price"]');
 
         const candidates = priceTextsIn(card);
-        const img = card.querySelector('img[src], img[data-src], img[data-lazy-src], img[data-original]');
-        const imageRaw = img && (img.currentSrc || img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-lazy-src') || img.getAttribute('data-original'));
+        // Some layouts use lazy loading or <picture><source srcset>; skip empty placeholders.
         let imageUrl = null;
-        try {
-            const parsedImage = new URL(imageRaw || '', location.href);
-            if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password) imageUrl = parsedImage.href;
-        } catch (_) {}
+        for (const img of card.querySelectorAll('img, source')) {
+            const srcset = img.getAttribute('srcset') || img.getAttribute('data-srcset') || '';
+            const firstSrcset = srcset.split(',')[0].trim().split(/\\s+/)[0] || '';
+            const candidates = [
+                img.currentSrc,
+                img.getAttribute('data-src'),
+                img.getAttribute('data-lazy-src'),
+                img.getAttribute('data-original'),
+                firstSrcset,
+                img.getAttribute('src')
+            ];
+            for (const candidate of candidates) {
+                if (!candidate) continue;
+                try {
+                    const parsedImage = new URL(candidate, window.location.href);
+                    if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password) {
+                        imageUrl = parsedImage.href;
+                        break;
+                    }
+                } catch (_) {}
+            }
+            if (imageUrl) break;
+        }
         out.push({
             product_id: m[1],
             image_url: imageUrl,
