@@ -149,7 +149,13 @@ SEARCH_EXTRACT_JS = r"""
     // tile drops the «с WB Кошельком» caption but keeps the icon.
     const cur = el.querySelector('[data-testid="product-card-current-price"]');
     const walletIcon = !!(cur && cur.parentElement && cur.parentElement.querySelector(':scope > .mo-icon'));
-    tiles.push({nm: nm, lines: lines, label: label.slice(0, 300), del: pick('del, s'), wallet: pick('[class*="wallet" i]'), wallet_icon: walletIcon});
+    // Read the real product image URL from this exact tile. Do not construct a
+    // CDN path from the nmId; Python's WbCardItem validator applies the host allowlist.
+    const photo = el.querySelector('img');
+    const srcsetCandidate = photo ? clean((photo.getAttribute('srcset') || '').split(',')[0] || '').split(/\\s+/)[0] : '';
+    const imageCandidates = photo ? [photo.currentSrc, photo.getAttribute('data-src'), photo.getAttribute('src'), srcsetCandidate] : [];
+    const imageUrl = imageCandidates.find(value => typeof value === 'string' && /^https:\\/\\//i.test(value)) || '';
+    tiles.push({nm: nm, lines: lines, label: label.slice(0, 300), del: pick('del, s'), wallet: pick('[class*="wallet" i]'), wallet_icon: walletIcon, image_url: imageUrl});
     if (tiles.length >= 60) break;
   }
   return JSON.stringify({title: document.title || '', url: location.href, tiles: tiles});
@@ -464,6 +470,7 @@ def parse_search_tile(tile: dict[str, Any]) -> dict[str, Any] | None:
         "delivery": delivery,
         "warehouse": warehouse,
         "cross_border": True if any(line.strip().lower() == "aliexpress" for line in lines) else None,
+        "image_url": tile.get("image_url", tile.get("imageUrl", "")),
         "transport": "dom",
     }
 

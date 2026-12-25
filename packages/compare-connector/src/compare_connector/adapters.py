@@ -94,6 +94,7 @@ async def _search_wildberries(query: str, limit: int) -> list[MarketOffer]:
                 # total_quantity tells an unknown from a sold-out.
                 in_stock=item.in_stock if item.total_quantity is not None else None,
                 url=_wb_product_url(item.nm_id),
+                image_url=item.image_url,
             )
         )
         if decision.note:

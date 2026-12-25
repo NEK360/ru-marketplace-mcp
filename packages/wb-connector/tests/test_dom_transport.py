@@ -294,7 +294,46 @@ def test_prices_in_preserves_fractional_roubles(amount: str) -> None:
 # --------------------------------------------------------------- search grid
 
 
-def test_search_tiles_parse_and_flag_wallet_prices() -> None:
+def test_search_tile_preserves_actual_image_url_without_constructing_one() -> None:
+    image_url = "https://basket-01.wbbasket.ru/vol123/part123/123/images/big/1.webp"
+    item = D.parse_search_tile({"nm": "123", "lines": ["Товар", "1 000 ₽"], "image_url": image_url})
+    assert item is not None
+    assert item["image_url"] == image_url
+
+    missing = D.parse_search_tile({"nm": "124", "lines": ["Товар", "1 000 ₽"]})
+    assert missing is not None
+    assert missing["image_url"] == ""
+
+
+def test_dom_tile_output_model_accepts_only_unsigned_https_wb_image_hosts() -> None:
+    from wb_connector.models_output import WbCardItem
+
+    good = "https://basket-01.wbbasket.ru/vol123/part123/123/images/big/1.webp"
+    item = WbCardItem(nm_id=123, image_url=good)
+    assert item.image_url == good
+
+    for bad in (
+        "http://basket-01.wbbasket.ru/photo.jpg",
+        "https://evil.example/photo.jpg",
+        "https://user:pass@basket-01.wbbasket.ru/photo.jpg",
+        "data:image/png;base64,AAAA",
+        "/relative/photo.jpg",
+    ):
+        assert WbCardItem(nm_id=123, image_url=bad).image_url == ""
+
+
+def test_search_tile_preserves_actual_image_url_without_constructing_one() -> None:
+    image_url = "https://basket-01.wbbasket.ru/vol123/part123/123/images/big/1.webp"
+    item = D.parse_search_tile({"nm": "123", "lines": ["Товар", "1 000 ₽"], "image_url": image_url})
+    assert item is not None
+    assert item["image_url"] == image_url
+
+    missing = D.parse_search_tile({"nm": "124", "lines": ["Товар", "1 000 ₽"]})
+    assert missing is not None
+    assert missing["image_url"] == ""
+
+
+
     items, warnings = D.parse_search_page(SEARCH_PAYLOAD)
     by_nm = {item["nm_id"]: item for item in items}
     assert set(by_nm) == {1517577386, 1119419020, 1552408950, 1000000001}

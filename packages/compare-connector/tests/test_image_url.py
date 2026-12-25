@@ -301,6 +301,31 @@ async def test_unsupported_source_image_stays_empty(monkeypatch, source):
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
+async def test_wb_dom_image_url_reaches_compare_offer(monkeypatch):
+    from wb_connector.models_output import WbCardItem, WbSearchResponse
+
+    image_url = "https://basket-01.wbbasket.ru/vol123/part123/123/images/big/1.webp"
+
+    class FakeWbServer:
+        async def wb_search(self, query, page):
+            return WbSearchResponse(items=[
+                WbCardItem(
+                    nm_id=123,
+                    name="Тестовый товар WB",
+                    price_rub=1000,
+                    total_quantity=1,
+                    in_stock=True,
+                    url="https://www.wildberries.ru/catalog/123/detail.aspx",
+                    image_url=image_url,
+                )
+            ])
+
+    monkeypatch.setitem(server.SOURCES, "wildberries", FakeWbServer())
+    result = (await server._search_wildberries("тестовый товар", 10))[0]
+    assert result.image_url == image_url
+
+
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
 def test_image_url_is_additive_and_empty_by_default():
     offer = MarketOffer()
     assert offer.model_dump().get("image_url") == ""

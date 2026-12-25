@@ -22,7 +22,9 @@ from __future__ import annotations
 from typing import Any
 
 from mcp_core.models import MetaOutBase, SelfCheckEntryBase, SelfCheckResponseBase
-from pydantic import BaseModel, Field, model_validator
+from urllib.parse import urlsplit
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 # START_BLOCK_OUTPUT_MODELS
@@ -72,6 +74,10 @@ class WbCardItem(BaseModel):
         default="",
         description="Product page https://www.wildberries.ru/catalog/<nm_id>/detail.aspx; empty when nm_id is unknown.",
     )
+    image_url: str = Field(
+        default="",
+        description="Product image URL only when explicitly returned by WB or read from the rendered product tile; empty otherwise.",
+    )
     # Fields below are filled only by WB_TRANSPORT=dom (rendered pages); the API path leaves them empty.
     wallet_price_rub: float | None = Field(
         default=None, description="Price when paying via WB Wallet (dom transport). Not a card price."
@@ -106,6 +112,29 @@ class WbCardItem(BaseModel):
         "Separate cards with their own nm_id: never this card's price or seller. Empty on the API path.",
     )
     transport: str = Field(default="api", description="How this item was read: 'api' or 'dom'.")
+
+    @field_validator("image_url", mode="before")
+    @classmethod
+    def _safe_image_url(cls, value: object) -> str:
+        """Only unsigned HTTPS URLs from WB image CDNs; never synthesize from nm_id."""
+        if not isinstance(value, str) or not value.strip():
+            return ""
+        raw = value.strip()
+        if raw.startswith("//"):
+            raw = "https:" + raw
+        try:
+            parts = urlsplit(raw)
+        except ValueError:
+            return ""
+        host = (parts.hostname or "").lower()
+        allowed = (
+            host == "wbbasket.ru" or host.endswith(".wbbasket.ru")
+            or host == "wbstatic.net" or host.endswith(".wbstatic.net")
+            or host == "wildberries.ru" or host.endswith(".wildberries.ru")
+        )
+        if parts.scheme != "https" or not host or parts.username or parts.password or not allowed:
+            return ""
+        return raw
 
     @model_validator(mode="after")
     def _page_url(self) -> WbCardItem:
