@@ -416,8 +416,21 @@ def _parse_search_row(row: str) -> dict[str, Any] | None:
             good_id = cb_m.group(1)
 
     url = page_link(href, SITE_BASE, ALLOWED_HOSTS)
-    img_m = re.search(r"""<img\b[^>]*(?:src|data-src)=["']([^"']+)["'][^>]*>""", row, re.S | re.IGNORECASE)
-    image_url = page_link(html_lib.unescape(img_m.group(1)).strip(), SITE_BASE, IMAGE_HOSTS) if img_m else None
+    img_m = re.search(r"<img\\b[^>]*>", row, re.S | re.IGNORECASE)
+    image_url = None
+    if img_m:
+        image_tag = img_m.group(0)
+        # Prefer lazy-loaded source values over a blank/placeholder src attribute.
+        for attr_name in ("data-src", "data-lazy-src", "src"):
+            attr_m = re.search(
+                rf"""\\b{attr_name}\\s*=\\s*(["'])(.*?)\\1""", image_tag, re.S | re.IGNORECASE
+            )
+            if not attr_m:
+                continue
+            candidate = html_lib.unescape(attr_m.group(2)).strip()
+            image_url = page_link(candidate, SITE_BASE, IMAGE_HOSTS)
+            if image_url:
+                break
 
     # Extract the two ``cell-half-price`` cells (NIX omits closing </td> tags).
     price_cells = re.findall(
