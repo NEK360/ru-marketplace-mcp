@@ -428,7 +428,11 @@ def _parse_search_row(row: str) -> dict[str, Any] | None:
             if not raw_candidate or raw_candidate.lower().startswith("data:"):
                 continue
             candidate = page_link(raw_candidate, SITE_BASE, IMAGE_HOSTS)
-            if candidate and not re.search(r"(?:blank|placeholder|no[-_]?image|spacer)", urllib.parse.urlsplit(candidate).path, re.I):
+            if candidate and not re.search(
+                r"(?:blank|placeholder|no[-_]?image|spacer)",
+                urllib.parse.urlsplit(candidate).path,
+                re.I,
+            ):
                 image_url = candidate
                 break
         if image_url:
