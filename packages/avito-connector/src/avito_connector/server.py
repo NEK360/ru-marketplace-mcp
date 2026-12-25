@@ -911,11 +911,7 @@ async def avito_card(
             _apply_details(item, details)
             photo_urls = _state.photo_urls(body, item_id)
             price_warnings = _apply_sale(item, *_state.card_sale_price(body, item_id))
-            result = AvitoCardResponse(
-                **item,
-                tier_used=tier,
-                image_url=photo_urls[0] if photo_urls else None,
-            )
+            result = AvitoCardResponse(**item, tier_used=tier, image_url=photo_urls[0] if photo_urls else None)
             if tier != "cache":
                 _pacer.record_success()
             card = result.model_dump(by_alias=True, exclude={"meta", "seller"})
