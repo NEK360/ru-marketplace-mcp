@@ -324,32 +324,17 @@ _SEARCH_EXTRACT_TEMPLATE = """
                 else if (!location && /发货地|广东|浙江|江苏|上海|北京/.test(line)) location = line;
             }
         }
-        // A tile can contain a hidden image-switch placeholder before the real
-        // main photo. Walk all image/source nodes and skip empty or non-HTTPS candidates.
-        let imageUrl = null;
-        for (const img of card.querySelectorAll('img, source')) {
-            const srcset = img.getAttribute('srcset') || img.getAttribute('data-srcset') || '';
-            const firstSrcset = srcset.split(',')[0].trim().split(/\\s+/)[0] || '';
-            const candidates = [
-                img.currentSrc,
-                img.getAttribute('data-src'),
-                img.getAttribute('data-lazy-src'),
-                img.getAttribute('data-original'),
-                firstSrcset,
-                img.getAttribute('src')
-            ];
-            for (const candidate of candidates) {
-                if (!candidate) continue;
-                try {
-                    const parsedImage = new URL(candidate, window.location.href);
-                    if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password) {
-                        imageUrl = parsedImage.href;
-                        break;
-                    }
-                } catch (_) {}
-            }
-            if (imageUrl) break;
-        }
+        // Skip empty placeholders and accept only the first real HTTPS product photo.
+        const imageCandidates = Array.from(card.querySelectorAll('img, source')).flatMap(img => [
+            img.currentSrc, img.getAttribute('data-src'), img.getAttribute('data-lazy-src'),
+            img.getAttribute('data-original'),
+            (img.getAttribute('srcset') || img.getAttribute('data-srcset') || '').split(',')[0].trim().split(/\\s+/)[0],
+            img.getAttribute('src')
+        ]);
+        const imageUrl = imageCandidates.map(raw => {
+            try { const parsed = new URL(raw || '', window.location.href); return parsed.protocol === 'https:' && !parsed.username && !parsed.password ? parsed.href : null; }
+            catch (_) { return null; }
+        }).find(Boolean) || null;
         out.push({
             item_id: m[1],
             title: title,
