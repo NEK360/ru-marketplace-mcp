@@ -28,7 +28,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _extract_sku: Resolve and normalize SKU handles or product URLs.
-# _search_item_from_tile: Normalize rendered price/title fields.
+# _search_item_from_tile: Normalize rendered title/price fields and the first usable HTTPS photo.
 # _graphql_via_https: POST the SKU query over plain HTTPS and return status/body.
 # _graphql_via_cdp: POST the query inside the operator's Chrome with bounded transport.
 # _graphql_card: Try HTTPS then CDP; parse GraphQL details; the card tool commits validated data.
