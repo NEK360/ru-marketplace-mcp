@@ -127,9 +127,12 @@ class WbCardItem(BaseModel):
             return ""
         host = (parts.hostname or "").lower()
         allowed = (
-            host == "wbbasket.ru" or host.endswith(".wbbasket.ru")
-            or host == "wbstatic.net" or host.endswith(".wbstatic.net")
-            or host == "wildberries.ru" or host.endswith(".wildberries.ru")
+            host == "wbbasket.ru"
+            or host.endswith(".wbbasket.ru")
+            or host == "wbstatic.net"
+            or host.endswith(".wbstatic.net")
+            or host == "wildberries.ru"
+            or host.endswith(".wildberries.ru")
         )
         if parts.scheme != "https" or not host or parts.username or parts.password or not allowed:
             return ""
