@@ -337,7 +337,7 @@ _SEARCH_EXTRACT_TEMPLATE = """
             try {
                 const parsed = new URL(raw, window.location.href);
                 if (parsed.protocol !== 'https:' || parsed.username || parsed.password ||
-                    /(?:^|[/])(?:blank|placeholder|no[-_]?image|spacer|transparent|avatar|logo|icon)(?:[._/-]|$)/i.test(parsed.pathname)) return null;
+                    /(?:^|[/])(?:blank|placeholder|no[-_]?image|spacer|avatar|logo|icon)(?:[._/]|$)/i.test(parsed.pathname)) return null;
                 return parsed.href;
             }
             catch (_) { return null; }
