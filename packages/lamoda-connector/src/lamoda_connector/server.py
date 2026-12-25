@@ -241,13 +241,32 @@ _SEARCH_EXTRACT_TEMPLATE = """
             '[class*="__price-new"], [class*="__price-single"], [class*="d-card__current-price"]'
         )).some(el => !isNonRegularPriceKind(el, priceRoot));
         const brandEl = card.querySelector('[class*="brand-name"]');
-        const img = card.querySelector('img[src], img[data-src], img[data-lazy-src], img[data-original]');
-        const imageRaw = img && (img.currentSrc || img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-lazy-src') || img.getAttribute('data-original'));
+        // A tile can contain a hidden lazy-load placeholder before its real photo.
+        // Inspect every image/source node and accept the first usable HTTPS candidate.
         let imageUrl = null;
-        try {
-            const parsedImage = new URL(imageRaw || '', location.href);
-            if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password) imageUrl = parsedImage.href;
-        } catch (_) {}
+        for (const img of card.querySelectorAll('img, source')) {
+            const srcset = img.getAttribute('srcset') || img.getAttribute('data-srcset') || '';
+            const firstSrcset = srcset.split(',')[0].trim().split(/\\s+/)[0] || '';
+            const candidates = [
+                img.currentSrc,
+                img.getAttribute('data-src'),
+                img.getAttribute('data-lazy-src'),
+                img.getAttribute('data-original'),
+                firstSrcset,
+                img.getAttribute('src')
+            ];
+            for (const candidate of candidates) {
+                if (!candidate) continue;
+                try {
+                    const parsedImage = new URL(candidate, window.location.href);
+                    if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password) {
+                        imageUrl = parsedImage.href;
+                        break;
+                    }
+                } catch (_) {}
+            }
+            if (imageUrl) break;
+        }
         out.push({
             sku: m[1],
             title: title,
