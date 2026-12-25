@@ -252,6 +252,7 @@ _SEARCH_EXTRACT_TEMPLATE = """
                 img.getAttribute('data-src'),
                 img.getAttribute('data-lazy-src'),
                 img.getAttribute('data-original'),
+                img.getAttribute('data-original-src'),
                 firstSrcset,
                 img.getAttribute('src')
             ];
