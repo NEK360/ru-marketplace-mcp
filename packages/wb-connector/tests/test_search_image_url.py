@@ -5,16 +5,16 @@ from wb_connector.parse import _card_item_dict
 
 
 def test_product_photo_uses_wb_route_map_when_pics_are_confirmed() -> None:
-    raw = {"id": 123456789, "pics": 21}
+    raw = {"id": 1280469586, "pics": 21}
     item = WbCardItem(**_card_item_dict(raw))
-    assert item.image_url == "https://basket-09.wbbasket.ru/vol1234/part123456/123456789/images/big/1.webp"
+    assert item.image_url == "https://basket-45.wbbasket.ru/vol12804/part1280469/1280469586/images/big/1.webp"
 
 
 def test_product_photo_does_not_get_derived_without_a_confirmed_picture() -> None:
     for raw in (
-        {"id": 123456789, "pics": 0},
-        {"id": 123456789},
-        {"id": 123456789, "pics": None},
+        {"id": 1280469586, "pics": 0},
+        {"id": 1280469586},
+        {"id": 1280469586, "pics": None},
         {"id": None, "pics": 21},
     ):
         item = WbCardItem(**_card_item_dict(raw))
