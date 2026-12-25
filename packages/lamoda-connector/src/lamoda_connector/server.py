@@ -246,7 +246,7 @@ _SEARCH_EXTRACT_TEMPLATE = """
         let imageUrl = null;
         for (const img of card.querySelectorAll('img, source')) {
             const srcset = img.getAttribute('srcset') || img.getAttribute('data-srcset') || '';
-            const firstSrcset = srcset.split(',')[0].trim().split(/\\s+/)[0] || '';
+            const firstSrcset = srcset.split(',')[0].trim().split(/\s+/)[0] || '';
             const candidates = [
                 img.currentSrc,
                 img.getAttribute('data-src'),
