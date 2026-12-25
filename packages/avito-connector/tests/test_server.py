@@ -273,6 +273,8 @@ async def test_search_a_complete_payload_carries_no_shape_drift_warning(monkeypa
     result = await server.avito_search("thinkpad")
 
     assert result.meta.healthy is True
+    assert result.items[0].image_url == "https://img.avito.st/1.jpg"
+    assert result.items[1].image_url is None
     assert not [w for w in result.meta.warnings if w.startswith("shape_drift:")]
 
 
