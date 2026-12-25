@@ -273,7 +273,7 @@ async def _search_avito(query: str, limit: int) -> list[MarketOffer]:
             if not target:
                 continue
             try:
-                card = await asyncio.wait_for(card_reader(item_id_or_url=target, photos=0), timeout=20.0)
+                card = await asyncio.wait_for(card_reader(item_id_or_url=target, photos=0), timeout=8.0)
                 photo_url = getattr(card, "image_url", None)
                 if isinstance(photo_url, str):
                     # Assignment to an existing Pydantic object does not necessarily
