@@ -149,7 +149,7 @@ SEARCH_EXTRACT_JS = r"""
     let imageUrl = '';
     for (const photo of el.querySelectorAll('img, source')) {
       const srcset = photo.getAttribute('srcset') || photo.getAttribute('data-srcset') || '';
-      const srcsetCandidate = clean(srcset.split(',')[0] || '').split(/\\s+/)[0] || '';
+      const srcsetCandidate = clean(srcset.split(',')[0] || '').split(/\s+/)[0] || '';
       const imageCandidates = [
         photo.currentSrc,
         photo.getAttribute('data-src'),
