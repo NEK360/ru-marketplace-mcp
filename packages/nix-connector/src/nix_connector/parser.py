@@ -422,9 +422,7 @@ def _parse_search_row(row: str) -> dict[str, Any] | None:
         image_tag = img_m.group(0)
         # Prefer lazy-loaded source values over a blank/placeholder src attribute.
         for attr_name in ("data-src", "data-lazy-src", "src"):
-            attr_m = re.search(
-                rf"""\\b{attr_name}\\s*=\\s*(["'])(.*?)\\1""", image_tag, re.S | re.IGNORECASE
-            )
+            attr_m = re.search(rf"""\b{attr_name}\s*=\s*(["'])(.*?)\1""", image_tag, re.S | re.IGNORECASE)
             if not attr_m:
                 continue
             candidate = html_lib.unescape(attr_m.group(2)).strip()
