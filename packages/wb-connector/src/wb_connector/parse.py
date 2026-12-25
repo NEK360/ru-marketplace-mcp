@@ -145,6 +145,7 @@ def _product_image_url(nm_id: object, pics: object) -> str:
     basket = _basket_for_sku(nm_id)
     return f"https://{basket}/vol{vol}/part{part}/{nm_id}/images/big/1.webp"
 
+
 def _decode_mojibake(s: object) -> str:
     """Fix WB double-encoded UTF-8. Best-effort: keeps correct strings alone.
 
