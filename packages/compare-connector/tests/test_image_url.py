@@ -514,7 +514,7 @@ def test_lamoda_image_extractor_skips_empty_lazy_placeholder(tmp_path):
         html,
         count=1,
     )
-    assert replacements == 1 and "data-original-src=\"https://a.lmcdn.ru/product/primary.jpg\"" in html
+    assert replacements == 1 and 'data-original-src="https://a.lmcdn.ru/product/primary.jpg"' in html
     html_path = tmp_path / "lamoda-search-grid.html"
     html_path.write_text(html, encoding="utf-8")
     try:
