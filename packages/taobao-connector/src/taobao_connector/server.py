@@ -324,13 +324,32 @@ _SEARCH_EXTRACT_TEMPLATE = """
                 else if (!location && /发货地|广东|浙江|江苏|上海|北京/.test(line)) location = line;
             }
         }
-        const img = card.querySelector('img[src], img[data-src], img[data-lazy-src], img[data-original]');
-        const imageRaw = img && (img.currentSrc || img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-lazy-src') || img.getAttribute('data-original'));
+        // A tile can contain a hidden image-switch placeholder before the real
+        // main photo. Walk all image/source nodes and skip empty or non-HTTPS candidates.
         let imageUrl = null;
-        try {
-            const parsedImage = new URL(imageRaw || '', window.location.href);
-            if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password) imageUrl = parsedImage.href;
-        } catch (_) {}
+        for (const img of card.querySelectorAll('img, source')) {
+            const srcset = img.getAttribute('srcset') || img.getAttribute('data-srcset') || '';
+            const firstSrcset = srcset.split(',')[0].trim().split(/\\s+/)[0] || '';
+            const candidates = [
+                img.currentSrc,
+                img.getAttribute('data-src'),
+                img.getAttribute('data-lazy-src'),
+                img.getAttribute('data-original'),
+                firstSrcset,
+                img.getAttribute('src')
+            ];
+            for (const candidate of candidates) {
+                if (!candidate) continue;
+                try {
+                    const parsedImage = new URL(candidate, window.location.href);
+                    if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password) {
+                        imageUrl = parsedImage.href;
+                        break;
+                    }
+                } catch (_) {}
+            }
+            if (imageUrl) break;
+        }
         out.push({
             item_id: m[1],
             title: title,
