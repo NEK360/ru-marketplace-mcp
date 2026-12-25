@@ -413,3 +413,34 @@ async def test_new_native_connector_photo_reaches_compare_offer(
 
     assert len(result.offers) == 1
     assert result.offers[0].image_url == image_url
+
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
+def test_taobao_image_extractor_skips_empty_hidden_image(monkeypatch):
+    native = importlib.import_module("taobao_connector.server")
+    html = _fixture("taobao", "search_grid_live.html").read_text(encoding="utf-8")
+    html = html.replace(
+        'class="mainPic--Ds3X7I8z"',
+        'src="https://img.alicdn.com/product/primary.jpg" class="mainPic--Ds3X7I8z"',
+        1,
+    )
+    try:
+        payload = run_extractor(native._SEARCH_EXTRACT_JS, html, page_url="https://s.taobao.com/search?q=headphones")
+    except JsdomUnavailable as exc:
+        pytest.skip(str(exc))
+    assert payload["items"][0]["image_url"] == "https://img.alicdn.com/product/primary.jpg"
+
+
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
+def test_lamoda_image_extractor_skips_empty_lazy_placeholder():
+    native = importlib.import_module("lamoda_connector.server")
+    html = _fixture("lamoda", "search_grid_live.html").read_text(encoding="utf-8")
+    html = html.replace(
+        'data-src="" src="" lazy="loading"',
+        'data-src="https://a.lmcdn.ru/product/primary.jpg" src="" lazy="loading"',
+        1,
+    )
+    try:
+        payload = run_extractor(native._SEARCH_EXTRACT_JS, html, page_url="https://www.lamoda.ru/catalogsearch/result/?q=кроссовки")
+    except JsdomUnavailable as exc:
+        pytest.skip(str(exc))
+    assert payload["items"][0]["image_url"] == "https://a.lmcdn.ru/product/primary.jpg"
