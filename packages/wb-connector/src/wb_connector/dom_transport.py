@@ -144,12 +144,19 @@ SEARCH_EXTRACT_JS = r"""
     const lines = (el.innerText || '').split('\n').map(clean).filter(Boolean).slice(0, 30).map(s => s.slice(0, 300));
     const a = el.querySelector('a[href*="/catalog/"]');
     const label = a ? clean(a.getAttribute('aria-label') || a.getAttribute('title') || '') : '';
+    const img = el.querySelector('img[src], img[data-src], img[data-lazy-src], img[data-original]');
+    const imageRaw = img && (img.currentSrc || img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-lazy-src') || img.getAttribute('data-original'));
+    let imageUrl = null;
+    try {
+      const parsedImage = new URL(imageRaw || '', location.href);
+      if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password) imageUrl = parsedImage.href;
+    } catch (_) {}
     const pick = sel => [...el.querySelectorAll(sel)].map(e => clean(e.innerText)).filter(t => t.indexOf('₽') >= 0).slice(0, 3);
     // A Wallet price carries an icon beside the current price (live 2026-10-13); a narrow
     // tile drops the «с WB Кошельком» caption but keeps the icon.
     const cur = el.querySelector('[data-testid="product-card-current-price"]');
     const walletIcon = !!(cur && cur.parentElement && cur.parentElement.querySelector(':scope > .mo-icon'));
-    tiles.push({nm: nm, lines: lines, label: label.slice(0, 300), del: pick('del, s'), wallet: pick('[class*="wallet" i]'), wallet_icon: walletIcon});
+    tiles.push({nm: nm, lines: lines, label: label.slice(0, 300), image_url: imageUrl, del: pick('del, s'), wallet: pick('[class*="wallet" i]'), wallet_icon: walletIcon});
     if (tiles.length >= 60) break;
   }
   return JSON.stringify({title: document.title || '', url: location.href, tiles: tiles});
