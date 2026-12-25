@@ -76,15 +76,15 @@ class WbCardItem(BaseModel):
     image_url: str = Field(
         default="",
         description=(
-            "Product image URL only when explicitly returned by WB or read from the rendered product tile; "
-            "empty otherwise."
+            "Product image URL explicitly returned by WB, read from a rendered tile, or derived from the "
+            "canonical WB basket route when the API confirms a positive pics count; empty otherwise."
         ),
     )
 
     @field_validator("image_url", mode="before")
     @classmethod
     def _safe_image_url(cls, value: object) -> str:
-        """Only unsigned HTTPS URLs from WB image CDNs; never synthesize from nm_id."""
+        """Only unsigned HTTPS URLs from WB image CDNs; derived URLs require a positive native pics count."""
         if not isinstance(value, str) or not value.strip():
             return ""
         raw = value.strip()
