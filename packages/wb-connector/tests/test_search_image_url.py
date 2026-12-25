@@ -15,6 +15,7 @@ def test_product_photo_does_not_get_derived_without_a_confirmed_picture() -> Non
         {"id": 1280469586, "pics": 0},
         {"id": 1280469586},
         {"id": 1280469586, "pics": None},
+        {"id": 1280469586, "pics": True},
         {"id": None, "pics": 21},
     ):
         item = WbCardItem(**_card_item_dict(raw))
