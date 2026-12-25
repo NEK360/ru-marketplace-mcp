@@ -31,8 +31,8 @@ Search tile: only the Wallet price and the struck price are shown, followed by
 the label «с WB Кошельком». ``price_rub`` is therefore the regular price when
 the page shows it, and the Wallet price otherwise — ``price_kind`` says which.
 
-Parsing is pure Python over plain text lines so it can be tested offline and
-survives CSS class churn; the JS side only collects text.
+Python parses prices and availability from plain text so those rules can be tested offline.
+The JS side also collects a candidate photo URL from the exact product tile; Python applies the WB CDN allowlist.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Read WB search and cards from rendered catalog pages without calling blocked API hosts.
