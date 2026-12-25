@@ -585,3 +585,17 @@ async def test_avito_enrichment_rejects_signed_gallery_urls(monkeypatch):
 
     assert len(offers) == 1
     assert offers[0].image_url == ""
+
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
+def test_taobao_extractor_does_not_use_search_page_as_missing_product_photo():
+    native = importlib.import_module("taobao_connector.server")
+    html = _fixture("taobao", "search_grid_live.html").read_text(encoding="utf-8")
+    # Remove product-photo sources but leave the item tile and its canonical anchor.
+    html = re.sub(r"<img\\b[^>]*>", '<img src="">', html, count=20, flags=re.IGNORECASE)
+    try:
+        payload = run_extractor(
+            native._SEARCH_EXTRACT_JS, html, page_url="https://s.taobao.com/search?q=headphones"
+        )
+    except JsdomUnavailable as exc:
+        pytest.skip(str(exc))
+    assert payload["items"][0]["image_url"] is None
