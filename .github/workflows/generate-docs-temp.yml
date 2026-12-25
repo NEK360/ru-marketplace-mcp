@@ -43,5 +43,6 @@ jobs:
             echo "Generated references already match the schemas."
           else
             git commit -m "docs: regenerate MCP tool reference"
+            git pull --rebase origin feature/marketplace-search-images
             git push origin HEAD:feature/marketplace-search-images
           fi
