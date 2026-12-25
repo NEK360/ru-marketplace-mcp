@@ -60,3 +60,13 @@ def test_search_row_ignores_placeholder_and_data_uri_images() -> None:
     result = parser._parse_search_row(row)
     assert result is not None
     assert result["image_url"] is None
+
+def test_search_row_supports_data_original_src() -> None:
+    row = (
+        '<a class="t" href="/autocatalog/intel/CPU_756942.html">Intel CPU</a>'
+        '<img src="" data-original-src="https://static.nix.ru/images/products/756942.jpg">'
+        '<td class="cell-half-price">28 509 руб.</td>'
+    )
+    result = parser._parse_search_row(row)
+    assert result is not None
+    assert result["image_url"] == "https://static.nix.ru/images/products/756942.jpg"
