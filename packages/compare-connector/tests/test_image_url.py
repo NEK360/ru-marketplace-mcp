@@ -444,3 +444,64 @@ def test_lamoda_image_extractor_skips_empty_lazy_placeholder():
     except JsdomUnavailable as exc:
         pytest.skip(str(exc))
     assert payload["items"][0]["image_url"] == "https://a.lmcdn.ru/product/primary.jpg"
+
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
+async def test_avito_compare_enriches_only_a_bounded_prefix_with_native_card_photos(monkeypatch):
+    photo_url = "https://90.img.avito.st/1/1/photo_640x480.jpg"
+    calls = []
+
+    class FakeAvito:
+        async def avito_search(self, **kwargs):
+            items = [
+                SimpleNamespace(
+                    item_id=1234567890 + index,
+                    title=f"Объявление {index}",
+                    seller_name="",
+                    price_rub=15000 + index,
+                    url=f"https://www.avito.ru/moskva/category/item_{1234567890 + index}",
+                    image_url=None,
+                )
+                for index in range(5)
+            ]
+            return SimpleNamespace(items=items, location_id="637640")
+
+        async def avito_card(self, *, item_id_or_url, photos):
+            calls.append((item_id_or_url, photos))
+            return SimpleNamespace(image_url=photo_url)
+
+    monkeypatch.setitem(server.SOURCES, "avito", FakeAvito())
+    offers = await server._search_avito("наушники", 5)
+
+    assert len(offers) == 5
+    assert [offer.image_url for offer in offers[:3]] == [photo_url, photo_url, photo_url]
+    assert [offer.image_url for offer in offers[3:]] == ["", ""]
+    assert len(calls) == 3
+    assert all(photos == 0 for _, photos in calls)
+
+
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
+async def test_avito_photo_enrichment_failure_does_not_drop_the_offer(monkeypatch):
+    class FakeAvito:
+        async def avito_search(self, **kwargs):
+            return SimpleNamespace(
+                items=[
+                    SimpleNamespace(
+                        item_id=1234567890,
+                        title="Объявление без фото",
+                        seller_name="",
+                        price_rub=15000,
+                        url="https://www.avito.ru/moskva/category/item_1234567890",
+                        image_url=None,
+                    )
+                ],
+                location_id="637640",
+            )
+
+        async def avito_card(self, **kwargs):
+            raise RuntimeError("listing page is currently unavailable")
+
+    monkeypatch.setitem(server.SOURCES, "avito", FakeAvito())
+    offers = await server._search_avito("наушники", 5)
+
+    assert len(offers) == 1
+    assert offers[0].image_url == ""
