@@ -25,6 +25,7 @@ def test_search_row_does_not_expose_external_thumbnail_hosts() -> None:
     assert result is not None
     assert result["image_url"] is None
 
+
 def test_search_row_prefers_lazy_image_over_empty_placeholder() -> None:
     row = (
         '<a class="t" href="/autocatalog/intel/CPU_756942.html">Intel CPU</a>'
