@@ -266,7 +266,7 @@ async def _search_avito(query: str, limit: int) -> list[MarketOffer]:
     # bounded prefix from the listing's own gallery state; no image bytes are fetched.
     card_reader = getattr(server, "avito_card", None)
     if callable(card_reader):
-        for item, offer in zip((getattr(response, "items", None) or [])[:3], offers[:3]):
+        for item, offer in zip((getattr(response, "items", None) or [])[:3], offers[:3], strict=False):
             if offer.image_url:
                 continue
             target = item.url or str(item.item_id or "")
