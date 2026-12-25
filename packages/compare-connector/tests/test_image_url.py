@@ -479,7 +479,7 @@ async def test_new_native_connector_photo_reaches_compare_offer(
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
-def test_taobao_image_extractor_skips_empty_hidden_image(monkeypatch):
+def test_taobao_image_extractor_skips_empty_hidden_image(tmp_path):
     native = importlib.import_module("taobao_connector.server")
     html = _fixture("taobao", "search_grid_live.html").read_text(encoding="utf-8")
     html = html.replace(
@@ -487,15 +487,19 @@ def test_taobao_image_extractor_skips_empty_hidden_image(monkeypatch):
         '<img src="https://img.alicdn.com/product/placeholder.gif" data-src="https://img.alicdn.com/product/placeholder.gif" data-original-src="https://img.alicdn.com/product/primary.jpg" height="240" width="240" class="mainPic--Ds3X7I8z">',
         1,
     )
+    html_path = tmp_path / "taobao-search-grid.html"
+    html_path.write_text(html, encoding="utf-8")
     try:
-        payload = run_extractor(native._SEARCH_EXTRACT_JS, html, page_url="https://s.taobao.com/search?q=headphones")
+        payload = run_extractor(
+            native._SEARCH_EXTRACT_JS, html_path, page_url="https://s.taobao.com/search?q=headphones"
+        )
     except JsdomUnavailable as exc:
         pytest.skip(str(exc))
     assert payload["items"][0]["image_url"] == "https://img.alicdn.com/product/primary.jpg"
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
-def test_lamoda_image_extractor_skips_empty_lazy_placeholder():
+def test_lamoda_image_extractor_skips_empty_lazy_placeholder(tmp_path):
     native = importlib.import_module("lamoda_connector.server")
     html = _fixture("lamoda", "search_grid_live.html").read_text(encoding="utf-8")
     html = html.replace(
@@ -503,9 +507,13 @@ def test_lamoda_image_extractor_skips_empty_lazy_placeholder():
         'data-src="https://a.lmcdn.ru/img/blank.gif" data-original-src="https://a.lmcdn.ru/product/primary.jpg" src="https://a.lmcdn.ru/img/blank.gif" lazy="loading"',
         1,
     )
+    html_path = tmp_path / "lamoda-search-grid.html"
+    html_path.write_text(html, encoding="utf-8")
     try:
         payload = run_extractor(
-            native._SEARCH_EXTRACT_JS, html, page_url="https://www.lamoda.ru/catalogsearch/result/?q=кроссовки"
+            native._SEARCH_EXTRACT_JS,
+            html_path,
+            page_url="https://www.lamoda.ru/catalogsearch/result/?q=кроссовки",
         )
     except JsdomUnavailable as exc:
         pytest.skip(str(exc))
@@ -513,7 +521,7 @@ def test_lamoda_image_extractor_skips_empty_lazy_placeholder():
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
-def test_citilink_image_extractor_skips_nonempty_placeholder_before_product_photo():
+def test_citilink_image_extractor_skips_nonempty_placeholder_before_product_photo(tmp_path):
     native = importlib.import_module("citilink_connector.server")
     image_url = IMAGES["citilink"]
     html = _fixture("citilink", "search_grid.html").read_text(encoding="utf-8")
@@ -522,10 +530,12 @@ def test_citilink_image_extractor_skips_nonempty_placeholder_before_product_phot
         f'<img src="https://cdn.citilink.ru/assets/blank.gif" data-src="https://cdn.citilink.ru/assets/blank.gif" data-original-src="{image_url}"',
         1,
     )
+    html_path = tmp_path / "citilink-search-grid.html"
+    html_path.write_text(html, encoding="utf-8")
     try:
         payload = run_extractor(
             native._SEARCH_EXTRACT_JS,
-            html,
+            html_path,
             page_url="https://www.citilink.ru/search/?text=Samsung%20870%20EVO",
         )
     except JsdomUnavailable as exc:
@@ -636,13 +646,17 @@ async def test_avito_enrichment_rejects_signed_gallery_urls(monkeypatch):
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
-def test_taobao_extractor_does_not_use_search_page_as_missing_product_photo():
+def test_taobao_extractor_does_not_use_search_page_as_missing_product_photo(tmp_path):
     native = importlib.import_module("taobao_connector.server")
     html = _fixture("taobao", "search_grid_live.html").read_text(encoding="utf-8")
     # Remove product-photo sources but leave the item tile and its canonical anchor.
     html = re.sub(r"<(img|source)\b[^>]*>", r"<\1>", html, flags=re.IGNORECASE)
+    html_path = tmp_path / "taobao-search-without-image.html"
+    html_path.write_text(html, encoding="utf-8")
     try:
-        payload = run_extractor(native._SEARCH_EXTRACT_JS, html, page_url="https://s.taobao.com/search?q=headphones")
+        payload = run_extractor(
+            native._SEARCH_EXTRACT_JS, html_path, page_url="https://s.taobao.com/search?q=headphones"
+        )
     except JsdomUnavailable as exc:
         pytest.skip(str(exc))
     assert payload["items"][0]["image_url"] is None
