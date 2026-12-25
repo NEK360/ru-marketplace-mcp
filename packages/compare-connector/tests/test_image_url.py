@@ -371,6 +371,7 @@ def test_a_lazy_load_placeholder_is_not_an_image_url(source, placeholder):
     parser = native._item_from_payload if source == "aliexpress" else native._search_item_from_tile
     assert parser(tile).image_url == ""
 
+
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
 @pytest.mark.parametrize(
     ("source", "tool", "model_module", "response_type", "item_type", "item_fields", "image_url"),
@@ -415,6 +416,7 @@ async def test_new_native_connector_photo_reaches_compare_offer(
     assert len(result.offers) == 1
     assert result.offers[0].image_url == image_url
 
+
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
 def test_taobao_image_extractor_skips_empty_hidden_image(monkeypatch):
     native = importlib.import_module("taobao_connector.server")
@@ -441,10 +443,13 @@ def test_lamoda_image_extractor_skips_empty_lazy_placeholder():
         1,
     )
     try:
-        payload = run_extractor(native._SEARCH_EXTRACT_JS, html, page_url="https://www.lamoda.ru/catalogsearch/result/?q=кроссовки")
+        payload = run_extractor(
+            native._SEARCH_EXTRACT_JS, html, page_url="https://www.lamoda.ru/catalogsearch/result/?q=кроссовки"
+        )
     except JsdomUnavailable as exc:
         pytest.skip(str(exc))
     assert payload["items"][0]["image_url"] == "https://a.lmcdn.ru/product/primary.jpg"
+
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
 async def test_avito_compare_enriches_only_a_bounded_prefix_with_native_card_photos(monkeypatch):
@@ -506,6 +511,7 @@ async def test_avito_photo_enrichment_failure_does_not_drop_the_offer(monkeypatc
 
     assert len(offers) == 1
     assert offers[0].image_url == ""
+
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
 async def test_avito_enrichment_rejects_signed_gallery_urls(monkeypatch):
