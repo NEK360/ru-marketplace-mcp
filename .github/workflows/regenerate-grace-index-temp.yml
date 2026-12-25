@@ -44,6 +44,15 @@ jobs:
             echo "GRACE index already matches the declared tests."
           else
             git commit -m "docs(grace): regenerate verification traceability index"
-            git pull --rebase origin feature/marketplace-search-images
-            git push origin HEAD:feature/marketplace-search-images
+            for attempt in 1 2 3 4 5; do
+              git fetch origin feature/marketplace-search-images
+              git rebase FETCH_HEAD
+              if git push origin HEAD:feature/marketplace-search-images; then
+                exit 0
+              fi
+              echo "Branch advanced during push (attempt $attempt); retrying with a fresh fetch."
+              sleep 2
+            done
+            echo "Could not publish the generated GRACE index after five fast-forward attempts."
+            exit 1
           fi
