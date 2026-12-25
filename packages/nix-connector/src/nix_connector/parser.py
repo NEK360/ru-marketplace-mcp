@@ -38,7 +38,7 @@ Key upstream behaviours encoded here (verified live 2026-12-03):
 # extract_offers_url: Extract and strictly validate a #goods_offers live offers data-url from card HTML.
 # _CardIdentity: Read primary product IDs only from canonical and main offer markup.
 # looks_like_captcha: Detect bot-challenge walls without false-positiving on normal NIX HTML.
-# parse_search_payload: Parse FastSearch/goods JSON + HTML rows into typed dicts and pagination metadata.
+# parse_search_payload: Parse FastSearch/goods JSON + HTML rows into typed dicts, allowlisted product thumbnails and pagination metadata.
 # parse_offers_fragment: Parse a live goods.php?view=offers HTML fragment into validated prices and stock.
 # merge_live_offers: Overlay validated live offers fields onto a parsed static product card.
 # parse_card: Parse cp1251 product card HTML into prices, stock, brand/sku, and bounded #PriceTable specs.
