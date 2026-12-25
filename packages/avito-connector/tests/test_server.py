@@ -432,6 +432,37 @@ async def test_selfcheck_http200_json_errors_are_inconclusive(monkeypatch, paylo
 # ----------------------------------------------------------------- avito_card ----
 
 
+def _card_with_gallery(html: str, url: str) -> str:
+    state = {
+        "loaderData": {
+            "item-page": {
+                "buyerItem": {
+                    "item": {"id": 4612345678, "isActive": True},
+                    "galleryInfo": {
+                        "media": [
+                            {"isVideo": False, "urls": {"640x480": url}},
+                            {"isVideo": True, "urls": {"640x480": "https://90.img.avito.st/video.mp4"}},
+                        ]
+                    },
+                }
+            }
+        }
+    }
+    encoded = json.dumps(json.dumps(state, ensure_ascii=False), ensure_ascii=False)
+    return html.replace("</body>", f"<script>window.__staticRouterHydrationData = JSON.parse({encoded});</script></body>")
+
+
+async def test_card_exposes_first_valid_gallery_photo_url_without_downloading(monkeypatch):
+    photo_url = "https://90.img.avito.st/1/1/photo_640x480.jpg"
+    _patch_item_page(monkeypatch, (200, _card_with_gallery(CARD_HTML, photo_url), "cdp"))
+
+    result = await server.avito_card("4612345678", photos=0)
+
+    assert result.image_url == photo_url
+    assert result.photos == []
+    assert result.photos_status is None
+
+
 async def test_card_parses_the_item_page(monkeypatch):
     _patch_item_page(monkeypatch, (200, CARD_HTML, "cdp"))
 
