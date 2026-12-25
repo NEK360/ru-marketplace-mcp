@@ -80,7 +80,6 @@ class WbCardItem(BaseModel):
             "empty otherwise."
         ),
     )
-
     @field_validator("image_url", mode="before")
     @classmethod
     def _safe_image_url(cls, value: object) -> str:
