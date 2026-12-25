@@ -503,7 +503,7 @@ def test_lamoda_image_extractor_skips_empty_lazy_placeholder(tmp_path):
     native = importlib.import_module("lamoda_connector.server")
     html = _fixture("lamoda", "search_grid_live.html").read_text(encoding="utf-8")
     html, replacements = re.subn(
-        r'<img(?=[^>]*class="[^"]*\\bx-product-card__pic-img\\b[^"]*")[^>]*>',
+        r'<img(?=[^>]*class="[^"]*\bx-product-card__pic-img\b[^"]*")[^>]*>',
         lambda match: match.group(0).replace(
             'src=""',
             'data-src="https://a.lmcdn.ru/img/blank.gif" '
