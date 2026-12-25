@@ -1156,10 +1156,20 @@ def _parse_search_tile(item: Any) -> dict[str, Any]:
             out["canonical_path"] = canonical
             out["card_input"] = canonical
     tile_image = item.get("tileImage")
-    images = tile_image.get("items") if isinstance(tile_image, dict) else None
-    first = images[0] if isinstance(images, list) and images else None
-    image = first.get("image") if isinstance(first, dict) and first.get("type") == "image" else None
-    out["image_url"] = image.get("link") if isinstance(image, dict) and isinstance(image.get("link"), str) else ""
+    tile_items = tile_image.get("items") if isinstance(tile_image, dict) else None
+    image_urls: list[str] = []
+    if isinstance(tile_items, list):
+        for tile_item in tile_items:
+            if not isinstance(tile_item, dict) or tile_item.get("type") != "image":
+                continue
+            image = tile_item.get("image")
+            link = image.get("link") if isinstance(image, dict) else None
+            if isinstance(link, str) and link.strip() and link not in image_urls:
+                image_urls.append(link)
+            if len(image_urls) >= 12:
+                break
+    out["image_url"] = image_urls[0] if image_urls else ""
+    out["images"] = image_urls
     main_state = item.get("mainState") or []
     if not isinstance(main_state, list):
         main_state = []

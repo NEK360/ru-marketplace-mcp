@@ -329,10 +329,40 @@ async def test_wb_dom_image_url_reaches_compare_offer(monkeypatch):
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
+async def test_ozon_gallery_images_reach_compare_offer(monkeypatch):
+    tool, response = _native_response("ozon")
+    source_item = response.items[0]
+    assert len(source_item.images) > 1
+    assert source_item.images[0] == source_item.image_url
+
+    result = await _compare(monkeypatch, "ozon", tool, response)
+    assert len(result.offers) == 1
+    assert result.offers[0].image_url == source_item.image_url
+    assert result.offers[0].images == source_item.images
+
+
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
+def test_market_offer_gallery_deduplicates_and_rejects_signed_or_relative_urls():
+    valid = IMAGES["ozon"]
+    offer = MarketOffer(
+        images=[
+            valid,
+            valid,
+            "https://ir.ozone.ru/s3/second.jpg?token=expired",
+            "/relative/photo.jpg",
+            "data:image/jpeg;base64,AA==",
+        ]
+    )
+    assert offer.images == [valid]
+
+
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
 def test_image_url_is_additive_and_empty_by_default():
     offer = MarketOffer()
     assert offer.model_dump().get("image_url") == ""
+    assert offer.model_dump().get("images") == []
     assert MarketOffer.model_json_schema()["properties"]["image_url"]["type"] == "string"
+    assert MarketOffer.model_json_schema()["properties"]["images"]["type"] == "array"
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")

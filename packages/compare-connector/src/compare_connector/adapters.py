@@ -222,6 +222,7 @@ async def _search_ozon(query: str, limit: int, *, in_stock_only: bool | None = N
                 in_stock=card_in_stock if (verified_tile and card_in_stock is not None) else tile_stock,
                 url=item.url or "",
                 image_url=getattr(item, "image_url", ""),
+                images=getattr(item, "images", []),
             )
         )
         if decision.note:

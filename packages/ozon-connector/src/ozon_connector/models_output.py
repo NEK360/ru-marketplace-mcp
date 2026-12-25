@@ -23,10 +23,12 @@ serializes it as ``meta``.
 
 from __future__ import annotations
 
+import re
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit
 
 from mcp_core.models import MetaOutBase, SelfCheckEntryBase, SelfCheckResponseBase
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class MetaOut(MetaOutBase):
@@ -131,6 +133,32 @@ class OzonReviewsResponse(BaseModel):
 
 
 # START_BLOCK_SEARCH_OUTPUT
+def _safe_search_image_url(value: object) -> str:
+    """Keep only unsigned HTTPS image URLs supplied by Ozon's own image CDN."""
+    if not isinstance(value, str) or not value.strip() or re.search(r"[\s\\\\]", value):
+        return ""
+    raw = "https:" + value.strip() if value.strip().startswith("//") else value.strip()
+    try:
+        parts = urlsplit(raw)
+        host = (parts.hostname or "").lower()
+        if (
+            parts.scheme != "https"
+            or not host
+            or not (host == "ozone.ru" or host.endswith(".ozone.ru"))
+            or parts.username
+            or parts.password
+        ):
+            return ""
+        if any(
+            re.search(r"sig|token|expir|^(?:exp|auth|policy|credential|key-pair-id)$", key, re.IGNORECASE)
+            for key, _value in parse_qsl(parts.query, keep_blank_values=True)
+        ):
+            return ""
+    except ValueError:
+        return ""
+    return raw
+
+
 class OzonSearchItemOut(BaseModel):
     sku: int | str | None = Field(default=None, description="Product SKU (nmId).")
     url: str | None = Field(default=None, description="Canonical Ozon product URL.")
@@ -165,6 +193,29 @@ class OzonSearchItemOut(BaseModel):
     )
     stock: str | None = Field(default=None, description="Stock label string.")
     image_url: str = Field(default="", description="Primary product image URL already present on the search tile.")
+    images: list[str] = Field(
+        default_factory=list,
+        description="Additional image URLs supplied by the same Ozon product tile, in source order.",
+    )
+
+    @field_validator("image_url", mode="before")
+    @classmethod
+    def _valid_primary_image(cls, value: object) -> str:
+        return _safe_search_image_url(value)
+
+    @field_validator("images", mode="before")
+    @classmethod
+    def _valid_image_gallery(cls, value: object) -> list[str]:
+        if not isinstance(value, (list, tuple)):
+            return []
+        result: list[str] = []
+        seen: set[str] = set()
+        for candidate in value[:12]:
+            url = _safe_search_image_url(candidate)
+            if url and url not in seen:
+                seen.add(url)
+                result.append(url)
+        return result
 
 
 class OzonSearchResponse(BaseModel):
