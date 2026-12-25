@@ -1,7 +1,7 @@
 """Captured search data reaches compare offers without fetching an image."""
 # START_MODULE_CONTRACT
-# PURPOSE: Prove fixture-backed images, empty unsupported sources and URL restrictions.
-# SCOPE: Real search parsers and compare_prices; only native search I/O is replaced.
+# PURPOSE: Prove fixture-backed primary images and multi-image galleries, empty unsupported sources and URL restrictions.
+# SCOPE: Real search parsers, typed galleries and compare_prices; only native search I/O is replaced.
 # DEPENDS: Native connector parsers/models; compare_connector; mcp_core.domtest; pytest.
 # LINKS: M-COMPARE; R-COMPARE-IMAGE-URL; R-OFFLINE; R-FIXTURES.
 # END_MODULE_CONTRACT
@@ -12,7 +12,9 @@
 # _compare: Replace only native search I/O and call the real public compare tool.
 # test_fixture_image_reaches_compare_offer: Pin each supported source's captured image.
 # test_unsupported_source_image_stays_empty: Never derive an image without usable evidence.
-# test_image_url_is_additive_and_empty_by_default: Pin the new field's default and type.
+# test_image_url_is_additive_and_empty_by_default: Pin the primary image and gallery fields' defaults and types.
+# test_ozon_gallery_images_reach_compare_offer: Prove the captured Ozon tile gallery reaches MarketOffer intact.
+# test_market_offer_gallery_deduplicates_and_rejects_signed_or_relative_urls: Keep only safe unique URLs in the gallery.
 # test_url_policy_on_a_captured_tile: Mutate only the image URL to exercise safety policy.
 # test_malformed_image_payload_stays_empty: Malformed optional image data cannot lose an offer.
 # test_a_lazy_load_placeholder_is_not_an_image_url: A data: or relative placeholder never reaches a connector item.
