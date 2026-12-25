@@ -596,9 +596,7 @@ def test_taobao_extractor_does_not_use_search_page_as_missing_product_photo():
     # Remove product-photo sources but leave the item tile and its canonical anchor.
     html = re.sub(r"<(img|source)\b[^>]*>", r"<\1>", html, flags=re.IGNORECASE)
     try:
-        payload = run_extractor(
-            native._SEARCH_EXTRACT_JS, html, page_url="https://s.taobao.com/search?q=headphones"
-        )
+        payload = run_extractor(native._SEARCH_EXTRACT_JS, html, page_url="https://s.taobao.com/search?q=headphones")
     except JsdomUnavailable as exc:
         pytest.skip(str(exc))
     assert payload["items"][0]["image_url"] is None
