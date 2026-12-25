@@ -147,7 +147,7 @@ SEARCH_EXTRACT_JS = r"""
     // Read the real product image URL from this exact tile. Do not construct a
     // CDN path from the nmId; Python's WbCardItem validator applies the host allowlist.
     const photo = el.querySelector('img');
-    const srcsetCandidate = photo ? clean((photo.getAttribute('srcset') || '').split(',')[0] || '').split(/\\s+/)[0] : '';
+    const srcsetCandidate = photo ? clean((photo.getAttribute('srcset') || '').split(',')[0] || '').split(/\s+/)[0] : '';
     const imageCandidates = photo ? [photo.currentSrc, photo.getAttribute('data-src'), photo.getAttribute('src'), srcsetCandidate] : [];
     const imageUrl = imageCandidates.find(value => typeof value === 'string' && value.toLowerCase().startsWith('https://')) || '';
     const pick = sel => [...el.querySelectorAll(sel)].map(e => clean(e.innerText)).filter(t => t.indexOf('₽') >= 0).slice(0, 3);
