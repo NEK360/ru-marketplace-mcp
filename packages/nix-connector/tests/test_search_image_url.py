@@ -35,3 +35,27 @@ def test_search_row_prefers_lazy_image_over_empty_placeholder() -> None:
     result = parser._parse_search_row(row)
     assert result is not None
     assert result["image_url"] == "https://static.nix.ru/images/products/756942.jpg"
+
+def test_search_row_skips_first_placeholder_and_uses_next_product_image() -> None:
+    row = (
+        '<a class="t" href="/autocatalog/intel/CPU_756942.html">Intel CPU</a>'
+        '<img src="https://static.nix.ru/images/blank.gif">'
+        '<source srcset="https://static.nix.ru/images/products/756942.webp 1x, '
+        'https://static.nix.ru/images/products/756942@2x.webp 2x">'
+        '<td class="cell-half-price">28 509 руб.</td>'
+    )
+    result = parser._parse_search_row(row)
+    assert result is not None
+    assert result["image_url"] == "https://static.nix.ru/images/products/756942.webp"
+
+
+def test_search_row_ignores_placeholder_and_data_uri_images() -> None:
+    row = (
+        '<a class="t" href="/autocatalog/intel/CPU_756942.html">Intel CPU</a>'
+        '<img src="data:image/gif;base64,AA==">'
+        '<img src="https://static.nix.ru/images/placeholder.jpg">'
+        '<td class="cell-half-price">28 509 руб.</td>'
+    )
+    result = parser._parse_search_row(row)
+    assert result is not None
+    assert result["image_url"] is None
