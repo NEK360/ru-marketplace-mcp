@@ -38,6 +38,7 @@ IMAGES = {
     "ozon": "https://ir.ozone.ru/s3/multimedia-1-w/11637109436.jpg",
     "megamarket": "https://main-cdn.sbermegamarket.ru/mid9/hlr-system/52/85/64/40/14/29/100026555148b0.jpg",
     "dns": "https://c.dns-shop.ru/thumb/st1/fit/200/200/x/y.jpg",
+    "citilink": "https://cdn.citilink.ru/8-wsqkU2Rf7TbdqJjh-YOOB01c_4tWo85jnA-CNoHYQ/resizing_type:fit/gravity:sm/width:220/height:220/plain/product-images/31d27880-b8fa-4768-995d-449ffec3e6f1.jpg",
     "aliexpress": "https://ae-pic-a1.aliexpress-media.com/kf/S61b215d5d8a64b93875260ec37039dee2.jpg_480x480.jpg",
 }
 
@@ -291,7 +292,7 @@ async def test_fixture_image_reaches_compare_offer(monkeypatch, source):
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
-@pytest.mark.parametrize("source", ["wildberries", "avito", "taobao", "lamoda", "citilink"])
+@pytest.mark.parametrize("source", ["wildberries", "avito", "taobao", "lamoda"])
 async def test_unsupported_source_image_stays_empty(monkeypatch, source):
     tool, response = _native_response(source)
     result = await _compare(monkeypatch, source, tool, response)
