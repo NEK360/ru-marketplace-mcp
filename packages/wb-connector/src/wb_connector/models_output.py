@@ -132,7 +132,10 @@ class WbCardItem(BaseModel):
             "awsaccesskeyid",
             "googleaccessid",
         }
-        if any(key.lower() in signed_query_keys for key, _value in parse_qsl(parts.query, keep_blank_values=True)):
+        if any(
+            key.lower() in signed_query_keys
+            for key, _value in parse_qsl(parts.query, keep_blank_values=True)
+        ):
             return ""
         return raw
 
