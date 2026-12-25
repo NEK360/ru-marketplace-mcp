@@ -54,7 +54,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # _search_url: Build canonical percent-encoded search/cache/handoff URLs.
 # _is_tmall_url: Recognize the exact unsupported card host without accepting its item id.
 # _extract_item_id: Validate item identifiers before constructing browser URLs.
-# _search_item_from_tile: Normalize rendered Taobao/Tmall tiles without currency conversion.
+# _search_item_from_tile: Normalize rendered Taobao/Tmall tiles and the first usable HTTPS product photo without currency conversion.
 # _cdp_render: Serialize paced browser reads, bound empty-grid polling and support challenge recovery.
 # _login_wall_markers: Detect title-less login walls from structural signals.
 # _grid_still_loading: An empty search page still rendering its grid, never a page offering login routes.
