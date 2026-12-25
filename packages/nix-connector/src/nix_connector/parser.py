@@ -416,7 +416,7 @@ def _parse_search_row(row: str) -> dict[str, Any] | None:
             good_id = cb_m.group(1)
 
     url = page_link(href, SITE_BASE, ALLOWED_HOSTS)
-    img_m = re.search(r"<img\\b[^>]*(?:src|data-src)=['\\\"]([^'\\\"]+)['\\\"][^>]*>", row, re.S | re.IGNORECASE)
+    img_m = re.search(r"""<img\b[^>]*(?:src|data-src)=["']([^"']+)["'][^>]*>""", row, re.S | re.IGNORECASE)
     image_url = page_link(html_lib.unescape(img_m.group(1)).strip(), SITE_BASE, IMAGE_HOSTS) if img_m else None
 
     # Extract the two ``cell-half-price`` cells (NIX omits closing </td> tags).
