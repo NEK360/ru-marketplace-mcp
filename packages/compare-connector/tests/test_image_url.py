@@ -502,11 +502,19 @@ def test_taobao_image_extractor_skips_empty_hidden_image(tmp_path):
 def test_lamoda_image_extractor_skips_empty_lazy_placeholder(tmp_path):
     native = importlib.import_module("lamoda_connector.server")
     html = _fixture("lamoda", "search_grid_live.html").read_text(encoding="utf-8")
-    html = html.replace(
-        'data-src="" src="" lazy="loading"',
-        'data-src="https://a.lmcdn.ru/img/blank.gif" data-original-src="https://a.lmcdn.ru/product/primary.jpg" src="https://a.lmcdn.ru/img/blank.gif" lazy="loading"',
-        1,
+    html, replacements = re.subn(
+        r'<img(?=[^>]*class="[^"]*\\bx-product-card__pic-img\\b[^"]*")[^>]*>',
+        lambda match: match.group(0).replace(
+            'src=""',
+            'data-src="https://a.lmcdn.ru/img/blank.gif" '
+            'data-original-src="https://a.lmcdn.ru/product/primary.jpg" '
+            'src="https://a.lmcdn.ru/img/blank.gif"',
+            1,
+        ),
+        html,
+        count=1,
     )
+    assert replacements == 1 and "data-original-src=\"https://a.lmcdn.ru/product/primary.jpg\"" in html
     html_path = tmp_path / "lamoda-search-grid.html"
     html_path.write_text(html, encoding="utf-8")
     try:
