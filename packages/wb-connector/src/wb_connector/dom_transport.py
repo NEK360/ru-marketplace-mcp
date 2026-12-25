@@ -144,13 +144,12 @@ SEARCH_EXTRACT_JS = r"""
     const lines = (el.innerText || '').split('\n').map(clean).filter(Boolean).slice(0, 30).map(s => s.slice(0, 300));
     const a = el.querySelector('a[href*="/catalog/"]');
     const label = a ? clean(a.getAttribute('aria-label') || a.getAttribute('title') || '') : '';
-    const img = el.querySelector('img[src], img[data-src], img[data-lazy-src], img[data-original]');
-    const imageRaw = img && (img.currentSrc || img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-lazy-src') || img.getAttribute('data-original'));
-    let imageUrl = null;
-    try {
-      const parsedImage = new URL(imageRaw || '', location.href);
-      if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password) imageUrl = parsedImage.href;
-    } catch (_) {}
+    // Read the real product image URL from this exact tile. Do not construct a
+    // CDN path from the nmId; Python's WbCardItem validator applies the host allowlist.
+    const photo = el.querySelector('img');
+    const srcsetCandidate = photo ? clean((photo.getAttribute('srcset') || '').split(',')[0] || '').split(/\\s+/)[0] : '';
+    const imageCandidates = photo ? [photo.currentSrc, photo.getAttribute('data-src'), photo.getAttribute('src'), srcsetCandidate] : [];
+    const imageUrl = imageCandidates.find(value => typeof value === 'string' && value.toLowerCase().startsWith('https://')) || '';
     const pick = sel => [...el.querySelectorAll(sel)].map(e => clean(e.innerText)).filter(t => t.indexOf('₽') >= 0).slice(0, 3);
     // A Wallet price carries an icon beside the current price (live 2026-10-13); a narrow
     // tile drops the «с WB Кошельком» caption but keeps the icon.
