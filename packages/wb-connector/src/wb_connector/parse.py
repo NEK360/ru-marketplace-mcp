@@ -124,6 +124,26 @@ def _basket_for_sku(nm_id: int) -> str:
     return f"{get_settings().basket_fallback}.wbbasket.ru"
 
 
+def _product_image_url(nm_id: object, pics: object) -> str:
+    """Build WB's canonical first-photo URL only when the API confirms pics > 0.
+
+    WB v9/card payloads expose a native photo count but commonly omit a direct
+    image URL. The basket host is resolved through WB's maintained origin-route
+    map above; the path follows WB's public product-image layout. Without a
+    positive photo count, we do not manufacture a URL from nm_id alone.
+    """
+    if isinstance(nm_id, bool) or not isinstance(nm_id, int) or nm_id <= 0:
+        return ""
+    photo_count = R.coerce_int(pics)
+    if photo_count is None or photo_count <= 0:
+        return ""
+    vol = nm_id // 100000
+    part = nm_id // 1000
+    if vol <= 0 or part <= 0:
+        return ""
+    basket = _basket_for_sku(nm_id)
+    return f"https://{basket}/vol{vol}/part{part}/{nm_id}/images/big/1.webp"
+
 def _decode_mojibake(s: object) -> str:
     """Fix WB double-encoded UTF-8. Best-effort: keeps correct strings alone.
 
@@ -178,8 +198,8 @@ def _card_item_dict(p: dict[str, Any]) -> dict[str, Any]:
         "in_stock": qty is not None and qty > 0 and cur_rub is not None,
         "price_rub": cur_rub,
         "price_original_rub": orig_rub,
-        # Use only an image URL actually supplied by WB's response. Some v9 API shapes omit it.
-        "image_url": p.get("image_url", p.get("imageUrl", "")),
+        # Prefer an explicit WB URL; otherwise use the native pics count plus WB's route map.
+        "image_url": p.get("image_url") or p.get("imageUrl") or _product_image_url(p.get("id"), p.get("pics")),
     }
 
 
