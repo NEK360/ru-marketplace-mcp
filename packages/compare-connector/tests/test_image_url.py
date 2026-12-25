@@ -10,6 +10,7 @@
 # _ozon_tile: Decode the first captured composer tile.
 # _native_response: Run captured payloads through native search parsers and models.
 # _compare: Replace only native search I/O and call the real public compare tool.
+# test_citilink_image_extractor_skips_nonempty_placeholder_before_product_photo: Skip placeholder CDN paths in the primary tile image slot.
 # test_fixture_image_reaches_compare_offer: Pin each supported source's captured image.
 # test_unsupported_source_image_stays_empty: Never derive an image without usable evidence.
 # test_wildberries_pics_image_reaches_compare_offer: Prove WB pics metadata reaches a compare offer.
