@@ -11,6 +11,7 @@ Moved verbatim out of server.py (move-only); server.py re-imports every name, so
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _basket_for_sku: Basket CDN host for an nm id.
+# _product_image_url: First canonical WB CDN photo URL when the native pics count is positive.
 # _card_item_dict: Flatten one WB product into the shared card-item shape.
 # _checked_card_items: Keep requested identities and diagnose positive stock without a sellable price.
 # _extract_price_rub: Separate current and basic prices, converting kopecks to rubles.
