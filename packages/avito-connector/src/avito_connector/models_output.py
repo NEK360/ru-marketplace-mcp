@@ -181,6 +181,10 @@ class AvitoCardResponse(BaseModel):
     posted_at: str | None = Field(default=None, description="Publication time as reported by Avito.")
     views: int | None = Field(default=None, description="Total view count.")
     images: int | None = Field(default=None, description="Number of images attached; None when the page does not say.")
+    image_url: str | None = Field(
+        default=None,
+        description="First listing photo URL from Avito's own gallery state; None when the page has no safe image URL.",
+    )
     seller: AvitoSellerOut | None = Field(default=None, description="Seller info.")
     url: str = Field(default="", description="Canonical avito.ru listing URL.")
     tier_used: str = Field(default="", description="Fetch tier used.")
