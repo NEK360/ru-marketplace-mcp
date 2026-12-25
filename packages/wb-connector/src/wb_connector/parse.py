@@ -152,6 +152,26 @@ def _single_product_color(value: Any) -> str:
     return _decode_mojibake(name).strip() if isinstance(name, str) else ""
 
 
+def _image_url_for_sku(nm_id: object) -> str | None:
+    """Canonical first WB product photo URL using the same CDN route table as WB cards.
+
+    WB's v9 search payload omits image URLs, while its public product CDN stores
+    photos under vol/part/nmId. Keep the route decision in one place and return
+    None for an untrusted/non-numeric identifier instead of guessing.
+    """
+    if isinstance(nm_id, bool):
+        return None
+    try:
+        sku = int(nm_id)
+    except (TypeError, ValueError):
+        return None
+    if sku <= 0:
+        return None
+    vol = sku // 100000
+    part = sku // 1000
+    return f"https://{_basket_for_sku(sku)}/vol{vol}/part{part}/{sku}/images/big/1.webp"
+
+
 def _card_item_dict(p: dict[str, Any]) -> dict[str, Any]:
     """Flatten one WB product object into the shared card-item shape.
 
