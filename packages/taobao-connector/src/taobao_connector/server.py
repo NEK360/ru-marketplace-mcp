@@ -338,6 +338,7 @@ _SEARCH_EXTRACT_TEMPLATE = """
             shop_name: shop,
             location: location,
             sales: sales,
+            image_url: imageUrl,
             url: 'https://' + productUrl.hostname + '/item.htm?id=' + m[1]
         });
         if (out.length >= 48) break;
