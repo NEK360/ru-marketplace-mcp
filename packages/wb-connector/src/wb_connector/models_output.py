@@ -80,7 +80,6 @@ class WbCardItem(BaseModel):
             "empty otherwise."
         ),
     )
-
     @field_validator("image_url", mode="before")
     @classmethod
     def _safe_image_url(cls, value: object) -> str:
@@ -107,12 +106,30 @@ class WbCardItem(BaseModel):
             port = parts.port
         except ValueError:
             return ""
-        if parts.scheme != "https" or port not in (None, 443) or not host or parts.username or parts.password or not allowed:
+        if (
+            parts.scheme != "https"
+            or port not in (None, 443)
+            or not host
+            or parts.username
+            or parts.password
+            or not allowed
+        ):
             return ""
         signed_query_keys = {
-            "sig", "signature", "token", "expires", "exp", "auth", "policy", "key-pair-id",
-            "x-amz-signature", "x-amz-credential", "x-amz-expires", "x-amz-security-token",
-            "awsaccesskeyid", "googleaccessid",
+            "sig",
+            "signature",
+            "token",
+            "expires",
+            "exp",
+            "auth",
+            "policy",
+            "key-pair-id",
+            "x-amz-signature",
+            "x-amz-credential",
+            "x-amz-expires",
+            "x-amz-security-token",
+            "awsaccesskeyid",
+            "googleaccessid",
         }
         if any(key.lower() in signed_query_keys for key, _value in parse_qsl(parts.query, keep_blank_values=True)):
             return ""
