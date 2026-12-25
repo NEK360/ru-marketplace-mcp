@@ -22,7 +22,7 @@ from __future__ import annotations
 from typing import Any
 
 from mcp_core.models import MetaOutBase, SelfCheckEntryBase, SelfCheckResponseBase
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -133,6 +133,11 @@ class WbCardItem(BaseModel):
             or host == "wildberries.ru" or host.endswith(".wildberries.ru")
         )
         if parts.scheme != "https" or not host or parts.username or parts.password or not allowed:
+            return ""
+        if any(
+            key.lower() in {"sig", "signature", "token", "expires", "exp", "auth", "policy", "key-pair-id"}
+            for key, _value in parse_qsl(parts.query, keep_blank_values=True)
+        ):
             return ""
         return raw
 
