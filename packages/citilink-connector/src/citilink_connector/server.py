@@ -210,8 +210,16 @@ _SEARCH_EXTRACT_TEMPLATE = """
         const oldPriceEl = selectRegularPriceEl(card, '[data-meta-name="Snippet__old-price"]');
 
         const candidates = priceTextsIn(card);
+        const img = card.querySelector('img[src], img[data-src], img[data-lazy-src], img[data-original]');
+        const imageRaw = img && (img.currentSrc || img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-lazy-src') || img.getAttribute('data-original'));
+        let imageUrl = null;
+        try {
+            const parsedImage = new URL(imageRaw || '', location.href);
+            if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password) imageUrl = parsedImage.href;
+        } catch (_) {}
         out.push({
             product_id: m[1],
+            image_url: imageUrl,
             title: title,
             price_meta: metaPrice,
             price_text: cleanPriceText(priceEl),
