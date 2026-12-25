@@ -706,6 +706,7 @@ async def _search_nix(query: str, limit: int) -> list[MarketOffer]:
                 rating_count=None,
                 in_stock=item.in_stock,
                 url=item.url,
+                image_url=getattr(item, "image_url", None) or "",
             )
         )
         if decision.note:
