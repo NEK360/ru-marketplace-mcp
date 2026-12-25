@@ -591,7 +591,7 @@ def test_taobao_extractor_does_not_use_search_page_as_missing_product_photo():
     native = importlib.import_module("taobao_connector.server")
     html = _fixture("taobao", "search_grid_live.html").read_text(encoding="utf-8")
     # Remove product-photo sources but leave the item tile and its canonical anchor.
-    html = re.sub(r"<img\\b[^>]*>", '<img src="">', html, count=20, flags=re.IGNORECASE)
+    html = re.sub(r"<(img|source)\b[^>]*>", r"<\1>", html, flags=re.IGNORECASE)
     try:
         payload = run_extractor(
             native._SEARCH_EXTRACT_JS, html, page_url="https://s.taobao.com/search?q=headphones"
