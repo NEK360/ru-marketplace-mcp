@@ -72,6 +72,10 @@ class WbCardItem(BaseModel):
         default="",
         description="Product page https://www.wildberries.ru/catalog/<nm_id>/detail.aspx; empty when nm_id is unknown.",
     )
+    image_url: str | None = Field(
+        default=None,
+        description="Primary product photo on WB's basket CDN; derived from the native nmId route when the search payload omits a direct image URL.",
+    )
     # Fields below are filled only by WB_TRANSPORT=dom (rendered pages); the API path leaves them empty.
     wallet_price_rub: float | None = Field(
         default=None, description="Price when paying via WB Wallet (dom transport). Not a card price."
