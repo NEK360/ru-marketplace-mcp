@@ -147,15 +147,24 @@ SEARCH_EXTRACT_JS = r"""
     // Read the real product image URL from this exact tile. Do not construct a
     // CDN path from the nmId; Python's WbCardItem validator applies the host allowlist.
     const photo = el.querySelector('img');
-    const srcsetCandidate = photo ? clean((photo.getAttribute('srcset') || '').split(',')[0] || '').split(/\s+/)[0] : '';
-    const imageCandidates = photo ? [photo.currentSrc, photo.getAttribute('data-src'), photo.getAttribute('src'), srcsetCandidate] : [];
-    const imageUrl = imageCandidates.find(value => typeof value === 'string' && value.toLowerCase().startsWith('https://')) || '';
+    const srcsetCandidate = photo
+      ? clean((photo.getAttribute('srcset') || '').split(',')[0] || '').split(/\\s+/)[0]
+      : '';
+    const imageCandidates = photo
+      ? [photo.currentSrc, photo.getAttribute('data-src'), photo.getAttribute('src'), srcsetCandidate]
+      : [];
+    const imageUrl = imageCandidates.find(
+      value => typeof value === 'string' && value.toLowerCase().startsWith('https://')
+    ) || '';
     const pick = sel => [...el.querySelectorAll(sel)].map(e => clean(e.innerText)).filter(t => t.indexOf('₽') >= 0).slice(0, 3);
     // A Wallet price carries an icon beside the current price (live 2026-10-13); a narrow
     // tile drops the «с WB Кошельком» caption but keeps the icon.
     const cur = el.querySelector('[data-testid="product-card-current-price"]');
     const walletIcon = !!(cur && cur.parentElement && cur.parentElement.querySelector(':scope > .mo-icon'));
-    tiles.push({nm: nm, lines: lines, label: label.slice(0, 300), image_url: imageUrl, del: pick('del, s'), wallet: pick('[class*="wallet" i]'), wallet_icon: walletIcon});
+    tiles.push({
+      nm: nm, lines: lines, label: label.slice(0, 300), image_url: imageUrl,
+      del: pick('del, s'), wallet: pick('[class*="wallet" i]'), wallet_icon: walletIcon
+    });
     if (tiles.length >= 60) break;
   }
   return JSON.stringify({title: document.title || '', url: location.href, tiles: tiles});
@@ -465,7 +474,11 @@ def parse_search_tile(tile: dict[str, Any]) -> dict[str, Any] | None:
         "in_stock": True if price is not None else (None if prices else False),
         "price_rub": price,
         "price_original_rub": crossed,
-        "image_url": tile.get("image_url") if isinstance(tile.get("image_url"), str) and tile.get("image_url", "").startswith("https://") else None,
+        "image_url": (
+            tile.get("image_url")
+            if isinstance(tile.get("image_url"), str) and tile.get("image_url", "").startswith("https://")
+            else None
+        ),
         "wallet_price_rub": wallet,
         "price_kind": "regular" if regular is not None else ("wallet" if wallet is not None else ""),
         "delivery": delivery,
