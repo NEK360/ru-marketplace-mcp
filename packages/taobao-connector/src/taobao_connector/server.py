@@ -325,19 +325,13 @@ _SEARCH_EXTRACT_TEMPLATE = """
             }
         }
         // Skip empty placeholders and accept only the first real HTTPS product photo.
-        const imageCandidates = Array.from(card.querySelectorAll('img, source')).flatMap(img => [
-            img.currentSrc, img.getAttribute('data-src'), img.getAttribute('data-lazy-src'),
-            img.getAttribute('data-original'), img.getAttribute('data-original-src'),
-            (img.getAttribute('srcset') || img.getAttribute('data-srcset') || '').split(',')[0].trim().split(/\\s+/)[0],
-            img.getAttribute('src')]);
-        const imageUrl = imageCandidates.map(raw => {
+        const imageUrl = Array.from(card.querySelectorAll('img, source')).flatMap(img => [
+            img.currentSrc, img.getAttribute('data-src'), img.getAttribute('data-lazy-src'), img.getAttribute('data-original'),
+            img.getAttribute('data-original-src'), (img.getAttribute('srcset') || img.getAttribute('data-srcset') || '').split(',')[0].trim().split(/\\s+/)[0], img.getAttribute('src')
+        ]).map(raw => {
             if (!raw) return null;
-            try {
-                const parsed = new URL(raw, window.location.href);
-                if (parsed.protocol !== 'https:' || parsed.username || parsed.password ||
-                    /(?:^|[/])(?:blank|placeholder|no[-_]?image|spacer|avatar|logo|icon)(?:[._/]|$)/i.test(parsed.pathname)) return null;
-                return parsed.href;
-            } catch (_) { return null; }
+            try { const image = new URL(raw, window.location.href); return image.protocol === 'https:' && !image.username && !image.password && !/(?:^|[/])(?:blank|placeholder|no[-_]?image|spacer|avatar|logo|icon)(?:[._/]|$)/i.test(image.pathname) ? image.href : null; }
+            catch (_) { return null; }
         }).find(Boolean) || null;
         out.push({
             item_id: m[1],
