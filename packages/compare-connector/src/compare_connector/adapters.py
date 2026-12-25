@@ -275,8 +275,12 @@ async def _search_avito(query: str, limit: int) -> list[MarketOffer]:
             try:
                 card = await asyncio.wait_for(card_reader(item_id_or_url=target, photos=0), timeout=20.0)
                 photo_url = getattr(card, "image_url", None)
-                if isinstance(photo_url, str) and photo_url.startswith("https://"):
-                    offer.image_url = photo_url
+                if isinstance(photo_url, str):
+                    # Assignment to an existing Pydantic object does not necessarily
+                    # re-run field validators; round-trip through MarketOffer first.
+                    safe_url = MarketOffer(image_url=photo_url).image_url
+                    if safe_url:
+                        offer.image_url = safe_url
             except Exception:
                 # A photo-only enrichment must never discard an otherwise valid Avito offer.
                 continue
