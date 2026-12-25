@@ -417,9 +417,9 @@ def _parse_search_row(row: str) -> dict[str, Any] | None:
 
     url = page_link(href, SITE_BASE, ALLOWED_HOSTS)
     image_url = None
-    for image_tag in re.findall(r"<(?:img|source)\\b[^>]*>", row, re.S | re.IGNORECASE):
+    for image_tag in re.findall(r"<(?:img|source)\b[^>]*>", row, re.S | re.IGNORECASE):
         for attr_name in ("data-src", "data-lazy-src", "data-original", "data-srcset", "srcset", "src"):
-            attr_m = re.search(rf"""\\b{attr_name}\\s*=\\s*(["'])(.*?)\\1""", image_tag, re.S | re.IGNORECASE)
+            attr_m = re.search(rf"""\b{attr_name}\s*=\s*(["'])(.*?)\1""", image_tag, re.S | re.IGNORECASE)
             if not attr_m:
                 continue
             raw_candidate = html_lib.unescape(attr_m.group(2)).strip()
