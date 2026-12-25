@@ -28,7 +28,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # START_MODULE_MAP
 # _polite_wait: Delegate this source's pacing gap to mcp_core.kit.polite_wait.
 # _extract_product_id: Validate bare handles or citilink.ru product URLs before navigation (shared host check).
-# _search_item_from_tile: Normalize attached/current and old-price tile fields.
+# _search_item_from_tile: Normalize current/old-price fields and the first usable HTTPS product photo.
 # _render: Delegate paced browser navigation and extractor execution to mcp_core.kit.render_json.
 # _cdp_render: Render a page; on a 429 view the home page once and retry once (R-CITILINK-429-WARMUP).
 # _is_qrator_wall: Detect positive document-title or Qrator markup evidence.
