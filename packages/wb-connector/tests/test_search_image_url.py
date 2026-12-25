@@ -7,9 +7,7 @@ from wb_connector.parse import _card_item_dict
 def test_product_photo_uses_wb_route_map_when_pics_are_confirmed() -> None:
     raw = {"id": 123456789, "pics": 21}
     item = WbCardItem(**_card_item_dict(raw))
-    assert item.image_url == (
-        "https://basket-09.wbbasket.ru/vol1234/part123456/123456789/images/big/1.webp"
-    )
+    assert item.image_url == "https://basket-09.wbbasket.ru/vol1234/part123456/123456789/images/big/1.webp"
 
 
 def test_product_photo_does_not_get_derived_without_a_confirmed_picture() -> None:
