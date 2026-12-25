@@ -927,6 +927,7 @@
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_lamoda_image_extractor_skips_empty_lazy_placeholder" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_malformed_image_payload_stays_empty" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_new_native_connector_photo_reaches_compare_offer" requirements="R-COMPARE-IMAGE-URL" title="The new native image field survives the source model, adapter and compare response." />
+    <test file="packages/compare-connector/tests/test_image_url.py" name="test_taobao_extractor_does_not_use_search_page_as_missing_product_photo" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_taobao_image_extractor_skips_empty_hidden_image" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_unsupported_source_image_stays_empty" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_url_policy_on_a_captured_tile" requirements="R-COMPARE-IMAGE-URL" />
