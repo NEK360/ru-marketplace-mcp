@@ -44,7 +44,7 @@ The JS side also collects a candidate photo URL from the exact product tile; Pyt
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _search_grid_is_empty: Tell an unrendered search page from an empty one.
-# render: Under the DOM lock, pace and open an owned page, check readiness and extract;
+# render: Under the DOM lock, pace and open an owned page, check readiness and extract tile text/photo candidates;
 #         one navigation-race retry repeats the full checked flow before caching success;
 #         a search page that came back without tiles is opened once more.
 # END_MODULE_MAP
