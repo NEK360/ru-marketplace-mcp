@@ -12,6 +12,7 @@
 # _compare: Replace only native search I/O and call the real public compare tool.
 # test_fixture_image_reaches_compare_offer: Pin each supported source's captured image.
 # test_unsupported_source_image_stays_empty: Never derive an image without usable evidence.
+# test_wildberries_pics_image_reaches_compare_offer: Prove WB pics metadata reaches a compare offer.
 # test_image_url_is_additive_and_empty_by_default: Pin the new field's default and type.
 # test_url_policy_on_a_captured_tile: Mutate only the image URL to exercise safety policy.
 # test_malformed_image_payload_stays_empty: Malformed optional image data cannot lose an offer.
@@ -294,13 +295,24 @@ async def test_fixture_image_reaches_compare_offer(monkeypatch, source):
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
-@pytest.mark.parametrize("source", ["wildberries", "avito", "taobao", "lamoda"])
+@pytest.mark.parametrize("source", ["avito", "taobao", "lamoda"])
 async def test_unsupported_source_image_stays_empty(monkeypatch, source):
     tool, response = _native_response(source)
     result = await _compare(monkeypatch, source, tool, response)
 
     assert len(result.offers) == 1
     assert result.offers[0].model_dump().get("image_url") == ""
+
+
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
+async def test_wildberries_pics_image_reaches_compare_offer(monkeypatch):
+    tool, response = _native_response("wildberries")
+    result = await _compare(monkeypatch, "wildberries", tool, response)
+
+    assert len(result.offers) == 1
+    assert result.offers[0].image_url == (
+        "https://basket-45.wbbasket.ru/vol12804/part1280469/1280469586/images/big/1.webp"
+    )
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
