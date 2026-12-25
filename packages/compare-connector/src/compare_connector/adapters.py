@@ -94,6 +94,7 @@ async def _search_wildberries(query: str, limit: int) -> list[MarketOffer]:
                 # total_quantity tells an unknown from a sold-out.
                 in_stock=item.in_stock if item.total_quantity is not None else None,
                 url=_wb_product_url(item.nm_id),
+                image_url=getattr(item, "image_url", "") or "", 
             )
         )
         if decision.note:
@@ -258,6 +259,7 @@ async def _search_avito(query: str, limit: int) -> list[MarketOffer]:
                 rating_count=None,
                 in_stock=None,
                 url=item.url or "",
+                image_url=getattr(item, "image_url", "") or "", 
             )
         )
     return OfferBatch(offers, response, region=getattr(response, "location_id", "") or "")
@@ -301,6 +303,7 @@ async def _search_taobao(query: str, limit: int) -> list[MarketOffer]:
                 rating_count=None,
                 in_stock=None,
                 url=url,
+                image_url=getattr(item, "image_url", "") or "", 
             )
         )
     return OfferBatch(offers, response)
@@ -351,6 +354,7 @@ async def _search_lamoda(query: str, limit: int) -> list[MarketOffer]:
                 rating_count=None,
                 in_stock=None,
                 url=item.url or "",
+                image_url=getattr(item, "image_url", "") or "", 
             )
         )
     return OfferBatch(offers, response)
@@ -399,6 +403,7 @@ async def _search_citilink(query: str, limit: int) -> list[MarketOffer]:
                 rating_count=None,
                 in_stock=None,
                 url=item.url or "",
+                image_url=getattr(item, "image_url", "") or "", 
             )
         )
     return OfferBatch(offers, response)
