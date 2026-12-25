@@ -332,7 +332,8 @@ _SEARCH_EXTRACT_TEMPLATE = """
             img.getAttribute('src')
         ]);
         const imageUrl = imageCandidates.map(raw => {
-            try { const parsed = new URL(raw || '', window.location.href); return parsed.protocol === 'https:' && !parsed.username && !parsed.password ? parsed.href : null; }
+            if (!raw) return null;
+            try { const parsed = new URL(raw, window.location.href); return parsed.protocol === 'https:' && !parsed.username && !parsed.password ? parsed.href : null; }
             catch (_) { return null; }
         }).find(Boolean) || null;
         out.push({
