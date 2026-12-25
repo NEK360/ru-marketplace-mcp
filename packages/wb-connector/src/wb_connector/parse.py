@@ -135,6 +135,8 @@ def _product_image_url(nm_id: object, pics: object) -> str:
     """
     if isinstance(nm_id, bool) or not isinstance(nm_id, int) or nm_id <= 0:
         return ""
+    if isinstance(pics, bool):
+        return ""
     photo_count = R.coerce_int(pics)
     if photo_count is None or photo_count <= 0:
         return ""
