@@ -501,6 +501,17 @@ def test_lamoda_image_extractor_skips_empty_lazy_placeholder():
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
 async def test_avito_compare_enriches_only_a_bounded_prefix_with_native_card_photos(monkeypatch):
+    import asyncio
+
+    adapters = importlib.import_module("compare_connector.adapters")
+    original_wait_for = asyncio.wait_for
+    timeouts = []
+
+    async def tracked_wait_for(awaitable, timeout):
+        timeouts.append(timeout)
+        return await original_wait_for(awaitable, timeout=timeout)
+
+    monkeypatch.setattr(adapters.asyncio, "wait_for", tracked_wait_for)
     photo_url = "https://90.img.avito.st/1/1/photo_640x480.jpg"
     calls = []
 
@@ -531,6 +542,7 @@ async def test_avito_compare_enriches_only_a_bounded_prefix_with_native_card_pho
     assert [offer.image_url for offer in offers[3:]] == ["", ""]
     assert len(calls) == 3
     assert all(photos == 0 for _, photos in calls)
+    assert timeouts == [8.0, 8.0, 8.0]
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
