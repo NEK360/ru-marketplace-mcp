@@ -155,6 +155,7 @@ SEARCH_EXTRACT_JS = r"""
         photo.getAttribute('data-src'),
         photo.getAttribute('data-lazy-src'),
         photo.getAttribute('data-original'),
+        photo.getAttribute('data-original-src'),
         srcsetCandidate,
         photo.getAttribute('src')
       ];
