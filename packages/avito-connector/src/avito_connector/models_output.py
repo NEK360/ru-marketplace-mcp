@@ -65,7 +65,10 @@ class AvitoSearchItemOut(BaseModel):
     is_company: bool | None = Field(default=None, description="Whether the seller is a company profile.")
     posted_at: str | None = Field(default=None, description="Publication time as reported by Avito.")
     images: int = Field(default=0, description="Number of images attached to the listing.")
-    image_url: str | None = Field(default=None, description="Primary listing photo URL when the search endpoint exposes a safe HTTPS image.")
+    image_url: str | None = Field(
+        default=None,
+        description="Primary listing photo URL when the search endpoint exposes a safe HTTPS image.",
+    )
     availability: Literal["active", "reserved", "unknown"] = Field(
         default="unknown",
         description=(
