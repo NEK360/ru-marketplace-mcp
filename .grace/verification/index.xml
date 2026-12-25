@@ -922,6 +922,7 @@
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_avito_compare_enriches_only_a_bounded_prefix_with_native_card_photos" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_avito_enrichment_rejects_signed_gallery_urls" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_avito_photo_enrichment_failure_does_not_drop_the_offer" requirements="R-COMPARE-IMAGE-URL" />
+    <test file="packages/compare-connector/tests/test_image_url.py" name="test_citilink_image_extractor_skips_nonempty_placeholder_before_product_photo" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_fixture_image_reaches_compare_offer" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_image_url_is_additive_and_empty_by_default" requirements="R-COMPARE-IMAGE-URL" />
     <test file="packages/compare-connector/tests/test_image_url.py" name="test_lamoda_image_extractor_skips_empty_lazy_placeholder" requirements="R-COMPARE-IMAGE-URL" />
