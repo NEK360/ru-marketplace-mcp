@@ -99,12 +99,18 @@ class WbCardItem(BaseModel):
             or host == "wildberries.ru"
             or host.endswith(".wildberries.ru")
         )
-        if parts.scheme != "https" or not host or parts.username or parts.password or not allowed:
+        try:
+            port = parts.port
+        except ValueError:
             return ""
-        if any(
-            key.lower() in {"sig", "signature", "token", "expires", "exp", "auth", "policy", "key-pair-id"}
-            for key, _value in parse_qsl(parts.query, keep_blank_values=True)
-        ):
+        if parts.scheme != "https" or port not in (None, 443) or not host or parts.username or parts.password or not allowed:
+            return ""
+        signed_query_keys = {
+            "sig", "signature", "token", "expires", "exp", "auth", "policy", "key-pair-id",
+            "x-amz-signature", "x-amz-credential", "x-amz-expires", "x-amz-security-token",
+            "awsaccesskeyid", "googleaccessid",
+        }
+        if any(key.lower() in signed_query_keys for key, _value in parse_qsl(parts.query, keep_blank_values=True)):
             return ""
         return raw
 
