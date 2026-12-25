@@ -95,22 +95,12 @@ from ozon_connector.models_output import (
     OzonSelfcheckResponse,
 )
 from ozon_connector.parse import (
-    _coerce_review_item_id as _coerce_review_item_id,
-)
-from ozon_connector.parse import (
-    _parse_review_item as _parse_review_item,
-)
-from ozon_connector.parse import (
-    _parse_widgets as _parse_widgets,
-)
-from ozon_connector.parse import (
-    _price_str_to_float as _price_str_to_float,
-)
-from ozon_connector.parse import (
-    _search_tile_image_urls as _search_tile_image_urls,
-)
-from ozon_connector.parse import (
-    _ts_to_iso as _ts_to_iso,
+    _coerce_review_item_id,
+    _parse_review_item,
+    _parse_widgets,
+    _price_str_to_float,
+    _search_tile_image_urls,
+    _ts_to_iso,
 )
 from ozon_connector.seller import seller_id as parse_seller_id
 from ozon_connector.seller_tool import register_seller
