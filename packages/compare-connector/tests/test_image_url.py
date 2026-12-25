@@ -419,8 +419,8 @@ def test_taobao_image_extractor_skips_empty_hidden_image(monkeypatch):
     native = importlib.import_module("taobao_connector.server")
     html = _fixture("taobao", "search_grid_live.html").read_text(encoding="utf-8")
     html = html.replace(
-        'class="mainPic--Ds3X7I8z"',
-        'src="https://img.alicdn.com/product/primary.jpg" class="mainPic--Ds3X7I8z"',
+        '<img src="" height="240" width="240" class="mainPic--Ds3X7I8z">',
+        '<img src="https://img.alicdn.com/product/primary.jpg" height="240" width="240" class="mainPic--Ds3X7I8z">',
         1,
     )
     try:
