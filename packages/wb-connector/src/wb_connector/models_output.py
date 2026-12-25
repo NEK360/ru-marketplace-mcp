@@ -75,7 +75,10 @@ class WbCardItem(BaseModel):
     )
     image_url: str = Field(
         default="",
-        description="Product image URL only when explicitly returned by WB or read from the rendered product tile; empty otherwise.",
+        description=(
+            "Product image URL only when explicitly returned by WB or read from the rendered product tile; "
+            "empty otherwise."
+        ),
     )
     @field_validator("image_url", mode="before")
     @classmethod
