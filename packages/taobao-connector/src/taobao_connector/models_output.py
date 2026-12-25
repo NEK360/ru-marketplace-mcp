@@ -30,6 +30,7 @@ class TaobaoSearchItemOut(BaseModel):
         default=None,
         description="Canonical item URL, keeping the listing's own host: item.taobao.com for Taobao, detail.tmall.com for Tmall.",
     )
+    image_url: str | None = Field(default=None, description="Primary product photo URL read from this listing's rendered search tile.")
 
 
 class TaobaoSearchResponse(BaseModel):
