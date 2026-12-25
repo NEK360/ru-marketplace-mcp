@@ -334,6 +334,7 @@ def _search_item_from_tile(tile: dict[str, Any]) -> CitilinkSearchItemOut:
         price_rub=price,
         old_price_rub=old_price,
         url=norm_url,
+        image_url=tile.get("image_url"),
     )
 
 
