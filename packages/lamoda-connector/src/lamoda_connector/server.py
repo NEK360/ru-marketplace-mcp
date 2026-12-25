@@ -241,10 +241,18 @@ _SEARCH_EXTRACT_TEMPLATE = """
             '[class*="__price-new"], [class*="__price-single"], [class*="d-card__current-price"]'
         )).some(el => !isNonRegularPriceKind(el, priceRoot));
         const brandEl = card.querySelector('[class*="brand-name"]');
+        const img = card.querySelector('img[src], img[data-src], img[data-lazy-src], img[data-original]');
+        const imageRaw = img && (img.currentSrc || img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-lazy-src') || img.getAttribute('data-original'));
+        let imageUrl = null;
+        try {
+            const parsedImage = new URL(imageRaw || '', location.href);
+            if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password) imageUrl = parsedImage.href;
+        } catch (_) {}
         out.push({
             sku: m[1],
             title: title,
             brand: cleanText(brandEl),
+            image_url: imageUrl,
             old_price_text: cleanPriceText(oldPriceEl),
             old_price_marked: oldPriceMarked,
             price_texts: priceTextsIn(priceRoot),
