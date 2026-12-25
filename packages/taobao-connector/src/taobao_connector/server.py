@@ -328,6 +328,7 @@ _SEARCH_EXTRACT_TEMPLATE = """
         const imageCandidates = Array.from(card.querySelectorAll('img, source')).flatMap(img => [
             img.currentSrc, img.getAttribute('data-src'), img.getAttribute('data-lazy-src'),
             img.getAttribute('data-original'),
+            img.getAttribute('data-original-src'),
             (img.getAttribute('srcset') || img.getAttribute('data-srcset') || '').split(',')[0].trim().split(/\\s+/)[0],
             img.getAttribute('src')
         ]);
