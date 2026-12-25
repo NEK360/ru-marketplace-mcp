@@ -16,12 +16,14 @@
 # test_url_policy_on_a_captured_tile: Mutate only the image URL to exercise safety policy.
 # test_malformed_image_payload_stays_empty: Malformed optional image data cannot lose an offer.
 # test_a_lazy_load_placeholder_is_not_an_image_url: A data: or relative placeholder never reaches a connector item.
+# test_taobao_extractor_does_not_use_search_page_as_missing_product_photo: An empty image never resolves to the current page URL.
 # END_MODULE_MAP
 
 from __future__ import annotations
 
 import importlib
 import json
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -585,6 +587,7 @@ async def test_avito_enrichment_rejects_signed_gallery_urls(monkeypatch):
 
     assert len(offers) == 1
     assert offers[0].image_url == ""
+
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
 def test_taobao_extractor_does_not_use_search_page_as_missing_product_photo():
