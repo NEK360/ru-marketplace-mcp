@@ -229,7 +229,7 @@ _SEARCH_EXTRACT_TEMPLATE = """
                 try {
                     const parsedImage = new URL(candidate, window.location.href);
                     if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password &&
-                        !/(?:^|[/])(?:blank|placeholder|no[-_]?image|spacer|transparent|avatar|logo|icon)(?:[._/-]|$)/i.test(parsedImage.pathname)) {
+                        !/(?:^|[/])(?:blank|placeholder|no[-_]?image|spacer|avatar|logo|icon)(?:[._/]|$)/i.test(parsedImage.pathname)) {
                         imageUrl = parsedImage.href;
                         break;
                     }
