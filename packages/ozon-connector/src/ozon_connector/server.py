@@ -107,6 +107,9 @@ from ozon_connector.parse import (
     _price_str_to_float as _price_str_to_float,
 )
 from ozon_connector.parse import (
+    _search_tile_image_urls as _search_tile_image_urls,
+)
+from ozon_connector.parse import (
     _ts_to_iso as _ts_to_iso,
 )
 from ozon_connector.seller import seller_id as parse_seller_id
@@ -1155,19 +1158,7 @@ def _parse_search_tile(item: Any) -> dict[str, Any]:
             out["url"] = url
             out["canonical_path"] = canonical
             out["card_input"] = canonical
-    tile_image = item.get("tileImage")
-    tile_items = tile_image.get("items") if isinstance(tile_image, dict) else None
-    image_urls: list[str] = []
-    if isinstance(tile_items, list):
-        for tile_item in tile_items:
-            if not isinstance(tile_item, dict) or tile_item.get("type") != "image":
-                continue
-            image = tile_item.get("image")
-            link = image.get("link") if isinstance(image, dict) else None
-            if isinstance(link, str) and link.strip() and link not in image_urls:
-                image_urls.append(link)
-            if len(image_urls) >= 12:
-                break
+    image_urls = _search_tile_image_urls(item)
     out["image_url"] = image_urls[0] if image_urls else ""
     out["images"] = image_urls
     main_state = item.get("mainState") or []

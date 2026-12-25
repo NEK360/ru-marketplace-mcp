@@ -11,6 +11,7 @@ No network, browser, environment or filesystem I/O lives here.
 # START_MODULE_MAP
 # _price_str_to_float: Parse an Ozon price string via shared R.coerce_price.
 # _parse_widgets: Normalize card widget fields without inventing missing prices.
+# _search_tile_image_urls: Extract a bounded gallery from one Ozon search tile.
 # _ts_to_iso: Convert unix-seconds timestamps to UTC ISO-8601 strings.
 # _coerce_review_item_id: Normalize positive int or ASCII decimal-string review itemId to int.
 # _parse_review_item: Normalize review text, score and variant item_id without author identity.
@@ -31,6 +32,27 @@ from ozon_connector.seller import card_seller
 def _price_str_to_float(s: Any) -> float | None:
     """Parse an Ozon price string via shared R.coerce_price (returns None for <=0 or ambiguous ranges)."""
     return R.coerce_price(s)
+
+
+def _search_tile_image_urls(item: Any, *, limit: int = 12) -> list[str]:
+    """Extract unique image links supplied by one Ozon tile, preserving source order."""
+    tile_image = item.get("tileImage") if isinstance(item, dict) else None
+    tile_items = tile_image.get("items") if isinstance(tile_image, dict) else None
+    if not isinstance(tile_items, list):
+        return []
+    urls: list[str] = []
+    seen: set[str] = set()
+    for tile_item in tile_items:
+        if not isinstance(tile_item, dict) or tile_item.get("type") != "image":
+            continue
+        image = tile_item.get("image")
+        link = image.get("link") if isinstance(image, dict) else None
+        if isinstance(link, str) and link.strip() and link not in seen:
+            seen.add(link)
+            urls.append(link)
+        if len(urls) >= max(0, limit):
+            break
+    return urls
 
 
 def _parse_widgets(payload: dict) -> dict[str, Any]:
