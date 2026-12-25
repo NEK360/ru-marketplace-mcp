@@ -32,7 +32,10 @@ class LamodaSearchItemOut(BaseModel):
         default=None, description=f"Strikethrough price in rubles — {MARKETPLACE_PRICE_WORDING}."
     )
     url: str | None = Field(default=None, description="Canonical product URL.")
-    image_url: str | None = Field(default=None, description="Primary product photo URL read from this listing's rendered search tile.")
+    image_url: str | None = Field(
+        default=None,
+        description="Primary product photo URL read from this listing's rendered search tile.",
+    )
 
 
 class LamodaSearchResponse(BaseModel):
