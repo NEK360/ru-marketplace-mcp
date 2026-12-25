@@ -483,7 +483,7 @@ def test_taobao_image_extractor_skips_empty_hidden_image(monkeypatch):
     html = _fixture("taobao", "search_grid_live.html").read_text(encoding="utf-8")
     html = html.replace(
         '<img src="" height="240" width="240" class="mainPic--Ds3X7I8z">',
-        '<img src="https://img.alicdn.com/product/primary.jpg" height="240" width="240" class="mainPic--Ds3X7I8z">',
+        '<img src="https://img.alicdn.com/product/placeholder.gif" data-original-src="https://img.alicdn.com/product/primary.jpg" height="240" width="240" class="mainPic--Ds3X7I8z">',
         1,
     )
     try:
@@ -499,7 +499,7 @@ def test_lamoda_image_extractor_skips_empty_lazy_placeholder():
     html = _fixture("lamoda", "search_grid_live.html").read_text(encoding="utf-8")
     html = html.replace(
         'data-src="" src="" lazy="loading"',
-        'data-src="https://a.lmcdn.ru/product/primary.jpg" src="" lazy="loading"',
+        'data-src="https://a.lmcdn.ru/img/blank.gif" data-original-src="https://a.lmcdn.ru/product/primary.jpg" src="https://a.lmcdn.ru/img/blank.gif" lazy="loading"',
         1,
     )
     try:
@@ -509,6 +509,27 @@ def test_lamoda_image_extractor_skips_empty_lazy_placeholder():
     except JsdomUnavailable as exc:
         pytest.skip(str(exc))
     assert payload["items"][0]["image_url"] == "https://a.lmcdn.ru/product/primary.jpg"
+
+
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
+def test_citilink_image_extractor_skips_nonempty_placeholder_before_product_photo():
+    native = importlib.import_module("citilink_connector.server")
+    image_url = IMAGES["citilink"]
+    html = _fixture("citilink", "search_grid.html").read_text(encoding="utf-8")
+    html = html.replace(
+        f'<img src="{image_url}"',
+        f'<img src="https://cdn.citilink.ru/assets/blank.gif" data-original-src="{image_url}"',
+        1,
+    )
+    try:
+        payload = run_extractor(
+            native._SEARCH_EXTRACT_JS,
+            html,
+            page_url="https://www.citilink.ru/search/?text=Samsung%20870%20EVO",
+        )
+    except JsdomUnavailable as exc:
+        pytest.skip(str(exc))
+    assert payload["items"][0]["image_url"] == image_url
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")
