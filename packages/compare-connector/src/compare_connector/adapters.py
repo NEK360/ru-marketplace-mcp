@@ -10,7 +10,7 @@ identically.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Adapt each installed marketplace's native search tool into MarketOffer batches.
-# SCOPE: Per-source _search_* adapters, Ozon's bounded single-card read (_read_ozon_card), and _SEARCH_IMPLS.
+# SCOPE: Per-source _search_* adapters, native image_url propagation, Ozon's bounded single-card read (_read_ozon_card), and _SEARCH_IMPLS.
 # REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-OZON-SEARCH-NUMERIC; R-COMPARE-DEEP-TRAPS.
 # DEPENDS: mcp_core resilience; local adapt, customs, decide, models_output, source_error; host server module state via _ACTIVE_HOST.
 # LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-DECIDE; M-COMPARE-SOURCE-ERROR; M-WB; M-YANDEX; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS.
