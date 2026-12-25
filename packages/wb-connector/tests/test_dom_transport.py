@@ -41,6 +41,7 @@ SEARCH_PAYLOAD = {
                 "11 октября",
             ],
             "label": "Адаптер DP USB3.1 Gen2 UPD2018 QULE",
+            "image_url": "https://basket-48.wbbasket.ru/vol15175/part151757/1517577386/images/big/1.webp",
             "del": ["4 897 ₽"],
             "wallet": [],
         },
@@ -303,6 +304,7 @@ def test_search_tiles_parse_and_flag_wallet_prices() -> None:
     assert (qule["brand"], qule["name"]) == ("QULE", "Адаптер DP USB3.1 Gen2 UPD2018")
     assert (qule["price_rub"], qule["wallet_price_rub"], qule["price_original_rub"]) == (4486.0, 4486.0, 4897.0)
     assert qule["price_kind"] == "wallet"
+    assert qule["image_url"] == "https://basket-48.wbbasket.ru/vol15175/part151757/1517577386/images/big/1.webp"
     assert (qule["review_rating"], qule["feedbacks"]) == (5.0, 1)
     assert qule["delivery"] == "11 октября"
 
