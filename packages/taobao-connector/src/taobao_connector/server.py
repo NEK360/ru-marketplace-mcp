@@ -532,6 +532,7 @@ def _search_item_from_tile(tile: dict[str, Any]) -> TaobaoSearchItemOut:
         location=R.flatten_text(tile.get("location")),
         sales=R.flatten_text(tile.get("sales")),
         url=tile.get("url"),
+        image_url=tile.get("image_url"),
     )
 
 
