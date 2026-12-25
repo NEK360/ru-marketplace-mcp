@@ -527,6 +527,7 @@ def _to_product(raw: dict[str, Any]) -> NixProduct:
         in_stock_now=raw.get("in_stock_now"),
         availability=str(raw.get("availability") or ""),
         url=str(raw.get("url") or ""),
+        image_url=raw.get("image_url"),
     )
 
 
