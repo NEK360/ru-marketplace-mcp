@@ -449,7 +449,9 @@ def _card_with_gallery(html: str, url: str) -> str:
         }
     }
     encoded = json.dumps(json.dumps(state, ensure_ascii=False), ensure_ascii=False)
-    return html.replace("</body>", f"<script>window.__staticRouterHydrationData = JSON.parse({encoded});</script></body>")
+    return html.replace(
+        "</body>", f"<script>window.__staticRouterHydrationData = JSON.parse({encoded});</script></body>"
+    )
 
 
 async def test_card_exposes_first_valid_gallery_photo_url_without_downloading(monkeypatch):
