@@ -450,7 +450,8 @@ def _card_with_gallery(html: str, url: str) -> str:
     }
     encoded = json.dumps(json.dumps(state, ensure_ascii=False), ensure_ascii=False)
     return html.replace(
-        "</body>", f"<script>window.__staticRouterHydrationData = JSON.parse({encoded});</script></body>"
+        "</body>",
+        f"<script>window.__staticRouterHydrationData = JSON.parse({encoded});</script></body>",
     )
 
 
