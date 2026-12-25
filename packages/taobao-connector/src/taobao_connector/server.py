@@ -327,11 +327,9 @@ _SEARCH_EXTRACT_TEMPLATE = """
         // Skip empty placeholders and accept only the first real HTTPS product photo.
         const imageCandidates = Array.from(card.querySelectorAll('img, source')).flatMap(img => [
             img.currentSrc, img.getAttribute('data-src'), img.getAttribute('data-lazy-src'),
-            img.getAttribute('data-original'),
-            img.getAttribute('data-original-src'),
+            img.getAttribute('data-original'), img.getAttribute('data-original-src'),
             (img.getAttribute('srcset') || img.getAttribute('data-srcset') || '').split(',')[0].trim().split(/\\s+/)[0],
-            img.getAttribute('src')
-        ]);
+            img.getAttribute('src')]);
         const imageUrl = imageCandidates.map(raw => {
             if (!raw) return null;
             try {
@@ -339,8 +337,7 @@ _SEARCH_EXTRACT_TEMPLATE = """
                 if (parsed.protocol !== 'https:' || parsed.username || parsed.password ||
                     /(?:^|[/])(?:blank|placeholder|no[-_]?image|spacer|avatar|logo|icon)(?:[._/]|$)/i.test(parsed.pathname)) return null;
                 return parsed.href;
-            }
-            catch (_) { return null; }
+            } catch (_) { return null; }
         }).find(Boolean) || null;
         out.push({
             item_id: m[1],
