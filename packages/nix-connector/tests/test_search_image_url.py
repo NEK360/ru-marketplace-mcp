@@ -24,3 +24,13 @@ def test_search_row_does_not_expose_external_thumbnail_hosts() -> None:
     result = parser._parse_search_row(row)
     assert result is not None
     assert result["image_url"] is None
+
+def test_search_row_prefers_lazy_image_over_empty_placeholder() -> None:
+    row = (
+        '<a class="t" href="/autocatalog/intel/CPU_756942.html">Intel CPU</a>'
+        '<img src="data:image/gif;base64,AA==" data-src="https://static.nix.ru/images/products/756942.jpg">'
+        '<td class="cell-half-price">28 509 руб.</td>'
+    )
+    result = parser._parse_search_row(row)
+    assert result is not None
+    assert result["image_url"] == "https://static.nix.ru/images/products/756942.jpg"
