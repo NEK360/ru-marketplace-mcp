@@ -36,6 +36,7 @@ def test_search_row_prefers_lazy_image_over_empty_placeholder() -> None:
     assert result is not None
     assert result["image_url"] == "https://static.nix.ru/images/products/756942.jpg"
 
+
 def test_search_row_skips_first_placeholder_and_uses_next_product_image() -> None:
     row = (
         '<a class="t" href="/autocatalog/intel/CPU_756942.html">Intel CPU</a>'
