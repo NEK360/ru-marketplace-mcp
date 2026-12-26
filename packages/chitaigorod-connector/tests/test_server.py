@@ -395,11 +395,41 @@ async def test_bootstrap_guest_token_reads_cookie_and_classifies_errors(monkeypa
     async def missing_cookie_head(self: Any, url: str, **kwargs: Any) -> httpx.Response:
         return httpx.Response(200, request=httpx.Request("HEAD", url))
 
+    async def missing_cookie_get(self: Any, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        assert request.method == "GET"
+        return httpx.Response(200, request=request)
+
     monkeypatch.setattr(httpx.AsyncClient, "head", missing_cookie_head)
+    monkeypatch.setattr(httpx.AsyncClient, "send", missing_cookie_get)
     with pytest.raises(ToolError) as exc_mc:
         await server._bootstrap_guest_token()
     assert error_payload(exc_mc.value)["error"] == "transport_down"
 
+
+@pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
+async def test_bootstrap_guest_token_falls_back_to_public_get_when_head_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    host_cooldowns().clear("www.chitai-gorod.ru")
+    calls: list[str] = []
+
+    async def refused_head(self: Any, url: str, **kwargs: Any) -> httpx.Response:
+        calls.append("HEAD")
+        return httpx.Response(403, request=httpx.Request("HEAD", url))
+
+    async def public_get(self: Any, request: httpx.Request, **kwargs: Any) -> httpx.Response:
+        calls.append(request.method)
+        assert request.url == httpx.URL(server.TOKEN_BOOTSTRAP_URL)
+        return httpx.Response(
+            200,
+            headers={"set-cookie": "access-token=Bearer%20guest.jwt.token; Path=/"},
+            request=request,
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "head", refused_head)
+    monkeypatch.setattr(httpx.AsyncClient, "send", public_get)
+    assert await server._bootstrap_guest_token() == "Bearer guest.jwt.token"
+    assert calls == ["HEAD", "GET"]
 
 @pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 async def test_mcp_client_end_to_end_call(monkeypatch: pytest.MonkeyPatch) -> None:
