@@ -586,6 +586,7 @@
     <test file="packages/chitaigorod-connector/tests/test_parser.py" name="test_parse_search_price_asc_live_fixture" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
     <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_401_refreshes_anonymous_guest_token_once" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
     <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_429_and_waf_html_and_bad_json_classify_apart" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
+    <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_bootstrap_guest_token_falls_back_to_public_get_when_head_is_refused" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
     <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_bootstrap_guest_token_reads_cookie_and_classifies_errors" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
     <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_card_404_raises_not_found" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
     <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_card_accepts_numeric_id_and_url" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
@@ -1173,6 +1174,8 @@
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_card_live_fixture_not_found_and_id_mismatch_drift" requirements="R-DOMLENTA-CONNECTOR.card" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_extract_product_id_strict_hosts_and_ports" requirements="R-DOMLENTA-CONNECTOR.hosts" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_kopeck_conversion_diy_units_and_oos_clearing" requirements="R-DOMLENTA-CONNECTOR.prices" />
+    <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_post_follows_one_same_host_canonical_redirect_preserving_body" requirements="R-DOMLENTA-CONNECTOR.search" />
+    <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_post_refuses_off_host_redirect_without_following" requirements="R-DOMLENTA-CONNECTOR.search" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_qrator_html_wall_raises_challenge_required_uncached" requirements="R-DOMLENTA-CONNECTOR.walls" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_search_live_fixtures_drill_laminat_and_empty" requirements="R-DOMLENTA-CONNECTOR.search" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_selfcheck_bypasses_cache_and_gates_on_prices" requirements="R-DOMLENTA-CONNECTOR.selfcheck" />
@@ -1938,6 +1941,7 @@
     <test file="packages/chitaigorod-connector/tests/test_parser.py" name="test_extract_product_slug_accepts_valid_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/chitaigorod-connector/tests/test_parser.py" name="test_extract_product_slug_rejects_foreign_and_malformed_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_card_rejects_foreign_and_fetch_only_hosts_before_transport" requirements="R-NAV-HOSTS.invariant" />
+    <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_post_refuses_off_host_redirect_without_following" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/cian-connector/tests/test_page_hosts.py" name="test_schemeless_foreign_links_have_no_id" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/cian-connector/tests/test_page_hosts.py" name="test_schemeless_offer_links_keep_the_id" requirements="R-NAV-HOSTS.kept-inputs" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_target_accepts_valid_compday_inputs" requirements="R-NAV-HOSTS.invariant" />
