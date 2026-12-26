@@ -86,6 +86,7 @@ def stub_get_bytes(
     monkeypatch.setattr(server, "_get_bytes_with_retries", fake_get)
     return calls
 
+
 @pytest.mark.req("R-NIX-CONNECTOR.anonymous-cookie-bootstrap")
 async def test_cookie_bootstrap_accepts_same_host_302_when_session_cookie_is_issued(
     monkeypatch: pytest.MonkeyPatch,
@@ -103,6 +104,7 @@ async def test_cookie_bootstrap_accepts_same_host_302_when_session_cookie_is_iss
 
     assert cookie == "fixture-session"
     assert calls == [f"{server.SITE_BASE}/include/footer2.php"]
+
 
 @pytest.mark.req("R-NIX-CONNECTOR.anonymous-cookie-bootstrap")
 @pytest.mark.parametrize(
