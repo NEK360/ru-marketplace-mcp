@@ -248,6 +248,7 @@ async def _bootstrap_guest_token() -> str:
         )
     return raw_cookie if raw_cookie.lower().startswith("bearer ") else f"Bearer {raw_cookie}"
 
+
 async def _ensure_guest_token(*, force_refresh: bool = False) -> str:
     global _guest_token, _guest_token_exp
     now = time.time()
