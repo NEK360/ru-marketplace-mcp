@@ -34,8 +34,11 @@ def test_remote_cdp_config_accepts_wss_and_keeps_token_separate() -> None:
         "http://api.cloudflare.com/client/v4/accounts/a/browser-run/devtools/browser",
         "ws://api.cloudflare.com/client/v4/accounts/a/browser-run/devtools/browser",
         "wss:///missing-host",
-        "wss://user:password@example.com/devtools/browser",
+        "wss://user:password@api.cloudflare.com/client/v4/accounts/a/browser-run/devtools/browser",
         "wss://example.com/devtools/browser#fragment",
+        "wss://evil.example/client/v4/accounts/a/browser-run/devtools/browser",
+        "wss://api.cloudflare.com:8443/client/v4/accounts/a/browser-run/devtools/browser",
+        "wss://api.cloudflare.com/client/v4/accounts/a/other/browser",
     ],
 )
 def test_remote_cdp_config_rejects_unsafe_endpoint_shapes(endpoint: str) -> None:
