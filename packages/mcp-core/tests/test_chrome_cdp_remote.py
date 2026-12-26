@@ -54,6 +54,17 @@ def test_remote_cdp_config_requires_a_separate_bearer_token() -> None:
         chrome_cdp._remote_cdp_config({"CHROME_CDP_WS_ENDPOINT": ENDPOINT})
 
 
+@pytest.mark.parametrize("token", ["contains\\nnewline", "contains\\rcarriage-return", "contains\\x7fdelete"])
+def test_remote_cdp_config_rejects_control_characters_in_bearer_token(token: str) -> None:
+    with pytest.raises(ValueError, match="control characters"):
+        chrome_cdp._remote_cdp_config(
+            {
+                "CHROME_CDP_WS_ENDPOINT": ENDPOINT,
+                "CHROME_CDP_AUTH_TOKEN": token,
+            }
+        )
+
+
 def test_remote_probe_does_not_try_to_start_or_probe_local_chrome(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(chrome_cdp, "_REMOTE_CDP_MODE", True)
     monkeypatch.setattr(
