@@ -18,6 +18,22 @@ validated Cloudflare Browser Run endpoint.
 # LINKS: M-CHROME-CDP; M-CDP-PORT; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# _ws_netloc: Format the CDP websocket host and port, including bracketed IPv6 literals.
+# _chrome_candidates: Resolve platform-specific Chrome, Chromium and Edge executable candidates.
+# _clear_autostart_failure: Clear a remembered negative autostart result after a successful probe.
+# _remember_autostart_failure: Store a bounded, redacted reason when local Chrome autostart fails.
+# _recent_autostart_failure: Return a recent local Chrome autostart failure inside its retry window.
+# _autostart_failure_hint: Format a safe operator hint for a recent autostart failure.
+# _probe_cdp_port: Probe the configured endpoint and classify READY, HELD or UNREACHABLE.
+# _set_active_port: Track a validated loopback CDP port and its fallback ownership.
+# _find_chrome: Return the first usable Chrome executable for the current host platform.
+# _running_as_root: Detect whether the local launcher needs Chrome's container root flags.
+# _scraping_profile_pids: Find only processes holding the dedicated scraping profile.
+# cdp_setup_hint: Explain the operator action required when local CDP is unavailable.
+# _raw_page_count: Count page targets through the raw-CDP discovery endpoint.
+# _browser_ws_url: Resolve the local browser websocket URL without trusting an unrelated listener.
+# _evaluate_expression: Serialize a bounded expression and argument for the raw-CDP evaluator.
+# _handoff_jpeg: Validate and bound a viewport JPEG payload before returning dimensions and bytes.
 # PageLike: Specify the evaluate/url surface shared by both page implementations.
 # _start_chrome_with_cdp: Spawn a dedicated-profile Chrome on loopback, off-screen only when asked.
 # _wait_for_cdp_port: Bounded wait for a spawned Chrome to answer DevTools discovery.
