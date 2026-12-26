@@ -126,11 +126,55 @@ def _ws_netloc(host: str | None = None, port: int | None = None) -> str:
     return f"{_url_host(CDP_HOST if host is None else host)}:{CDP_PORT if port is None else port}"
 
 
-CDP_PORT = _port_from_env()
-CDP_HOST = _host_from_env()
-CDP_URL = f"http://{_url_host(CDP_HOST)}:{CDP_PORT}"
-CDP_IS_LOOPBACK = CDP_HOST in _LOOPBACK_HOSTS
+def _remote_cdp_config(environ: Mapping[str, str] | None = None) -> tuple[str | None, str | None]:
+    """Read an authenticated remote CDP websocket endpoint without exposing credentials."""
+    env = os.environ if environ is None else environ
+    endpoint = (env.get("CHROME_CDP_WS_ENDPOINT") or "").strip()
+    if not endpoint:
+        return None, None
+    parts = urlsplit(endpoint)
+    if (
+        parts.scheme != "wss"
+        or not parts.hostname
+        or parts.username is not None
+        or parts.password is not None
+        or parts.fragment
+    ):
+        raise ValueError("CHROME_CDP_WS_ENDPOINT must be a credential-free wss:// URL without a fragment")
+    token = (env.get("CHROME_CDP_AUTH_TOKEN") or "").strip()
+    if not token:
+        raise ValueError("CHROME_CDP_AUTH_TOKEN is required with CHROME_CDP_WS_ENDPOINT")
+    return endpoint, token
+
+
+_REMOTE_CDP_WS_ENDPOINT, _REMOTE_CDP_AUTH_TOKEN = _remote_cdp_config()
+_REMOTE_CDP_MODE = _REMOTE_CDP_WS_ENDPOINT is not None
+if _REMOTE_CDP_MODE:
+    _remote_parts = urlsplit(_REMOTE_CDP_WS_ENDPOINT)
+    CDP_HOST = _remote_parts.hostname or "remote-cdp"
+    CDP_PORT = _remote_parts.port or 443
+    CDP_URL = _REMOTE_CDP_WS_ENDPOINT
+    CDP_IS_LOOPBACK = False
+else:
+    CDP_PORT = _port_from_env()
+    CDP_HOST = _host_from_env()
+    CDP_URL = f"http://{_url_host(CDP_HOST)}:{CDP_PORT}"
+    CDP_IS_LOOPBACK = CDP_HOST in _LOOPBACK_HOSTS
+
 _PORT_STATE_LOCK = threading.Lock()
+
+
+def _remote_cdp_headers() -> dict[str, str]:
+    """Return the remote CDP authentication header; never log or embed the token in URLs."""
+    if not _REMOTE_CDP_AUTH_TOKEN:
+        return {}
+    return {"Authorization": f"Bearer {_REMOTE_CDP_AUTH_TOKEN}"}
+
+
+def _remote_websocket_options() -> dict[str, Any]:
+    """websockets>=17 uses additional_headers for the authenticated upgrade."""
+    headers = _remote_cdp_headers()
+    return {"additional_headers": headers} if headers else {}
 _active_fallback_port: int | None = None
 SCRAPING_PROFILE = os.environ.get("CHROME_SCRAPING_PROFILE", str(_default_profile_dir()))
 
@@ -258,6 +302,11 @@ def _set_active_port(port: int, *, fallback: bool, expected_port: int | None = N
 
 
 def _probe_active_cdp(*, timeout_s: float | None = None) -> CdpProbe:
+    # Browser Run exposes an authenticated websocket rather than Chrome's
+    # local HTTP /json/version listener. A READY value here means "configured";
+    # probe_session performs the actual authenticated Playwright handshake.
+    if _REMOTE_CDP_MODE:
+        return CdpProbe(CdpPortState.READY, "remote CDP endpoint configured")
     with _PORT_STATE_LOCK:
         host, current_port, fallback_port = CDP_HOST, CDP_PORT, _active_fallback_port
     probe_cur = _probe_cdp_port if timeout_s is None else (lambda: _probe_cdp_port(timeout_s=timeout_s))
@@ -665,14 +714,19 @@ async def _attach_browser() -> AsyncIterator[Browser]:
     """Attach after readiness has been checked, without starting Chrome."""
     async with async_playwright() as p:
         try:
-            browser = await p.chromium.connect_over_cdp(CDP_URL, timeout=10_000)
+            browser = await p.chromium.connect_over_cdp(
+                CDP_URL,
+                headers=_remote_cdp_headers(),
+                timeout=10_000,
+            )
         except _PlaywrightTimeoutError as exc:
             tabs = None
-            try:
-                async with asyncio.timeout(2.0):
-                    tabs = await asyncio.to_thread(_page_target_count, path="/json/list", timeout_s=2.0)
-            except Exception:
-                pass
+            if not _REMOTE_CDP_MODE:
+                try:
+                    async with asyncio.timeout(2.0):
+                        tabs = await asyncio.to_thread(_page_target_count, path="/json/list", timeout_s=2.0)
+                except Exception:
+                    pass
             detail = (
                 f"{tabs} tabs are open in the scraping Chrome"
                 if tabs is not None
@@ -748,15 +802,19 @@ async def probe_session(*, timeout_s: float = 15.0) -> dict[str, object]:
                 result["contexts"] = len(browser.contexts)
                 result["reason"] = None
     except _CdpConnectTimeout:
-        # Playwright cannot attach, but Chrome answers plain CDP — the session
-        # is usable through the raw path, say so instead of claiming it is down.
-        pages = _raw_page_count()
-        result["reachable"] = True
-        result["contexts"] = pages
-        result["reason"] = (
-            f"playwright attach timed out with {pages} tabs open; raw CDP answers. "
-            "Close the tabs the scraping Chrome does not need."
-        )
+        if _REMOTE_CDP_MODE:
+            result["reachable"] = False
+            result["reason"] = "remote CDP websocket handshake timed out; raw local-Chrome fallback is unavailable"
+        else:
+            # Playwright cannot attach, but Chrome answers plain CDP — the session
+            # is usable through the raw path, say so instead of claiming it is down.
+            pages = _raw_page_count()
+            result["reachable"] = True
+            result["contexts"] = pages
+            result["reason"] = (
+                f"playwright attach timed out with {pages} tabs open; raw CDP answers. "
+                "Close the tabs the scraping Chrome does not need."
+            )
     except Exception as exc:
         result["reachable"] = False
         # The reason is an answer, not a log line: it reaches the operator and
@@ -820,14 +878,20 @@ _CDP_HTTP_ERRORS = (OSError, http.client.HTTPException, ValueError)
 
 
 def _cdp_http_json(path: str, *, timeout_s: float = 5.0) -> Any:
-    """GET one CDP HTTP endpoint and parse its JSON body.
+    """GET one local Chrome CDP HTTP endpoint and parse its JSON body.
 
-    Raises one of ``_CDP_HTTP_ERRORS``; the caller decides what an unreachable
-    endpoint means.
+    Browser Run accepts direct authenticated websocket connections and does not
+    expose Chrome's local HTTP discovery routes through this transport.
     """
     import urllib.request
 
-    with urllib.request.urlopen(f"{CDP_URL}{path}", timeout=timeout_s) as resp:
+    if _REMOTE_CDP_MODE:
+        raise ValueError("remote CDP uses a direct authenticated websocket; HTTP /json discovery is unavailable")
+    request = urllib.request.Request(
+        f"{CDP_URL}{path}",
+        headers=_remote_cdp_headers(),
+    )
+    with urllib.request.urlopen(request, timeout=timeout_s) as resp:
         return json.loads(resp.read())
 
 
@@ -855,7 +919,9 @@ def _raw_page_count() -> int:
 
 
 def _browser_ws_url() -> str | None:
-    """The browser websocket URL, rewritten to the host we actually dial."""
+    """Return the direct remote websocket or discover a local Chrome websocket."""
+    if _REMOTE_CDP_MODE:
+        return _REMOTE_CDP_WS_ENDPOINT
     try:
         data = _cdp_http_json("/json/version", timeout_s=3)
     except _CDP_HTTP_ERRORS:
@@ -1323,7 +1389,16 @@ def _cdp_unavailable_reason(probe: CdpProbe) -> str:
 
 
 def cdp_endpoint_status(*, timeout_s: float = 2.0) -> dict[str, Any]:
-    """Read CDP version and tab count over HTTP, without attaching or autostarting."""
+    """Read local CDP version and tab count without attaching or autostarting."""
+    if _REMOTE_CDP_MODE:
+        return {
+            "reachable": None,
+            "host": CDP_HOST,
+            "port": CDP_PORT,
+            "version": "remote Browser Run websocket configured",
+            "page_targets": None,
+            "reason": "use probe_session to verify the authenticated remote websocket",
+        }
     probe = _probe_active_cdp(timeout_s=timeout_s)
     report: dict[str, Any] = {
         "reachable": False,
@@ -1344,7 +1419,15 @@ def cdp_endpoint_status(*, timeout_s: float = 2.0) -> dict[str, Any]:
 
 
 async def browser_status() -> dict[str, Any]:
-    """Report CDP reachability, browser version, target count and window state."""
+    """Report local Chrome state or verify an authenticated remote Browser Run session."""
+    if _REMOTE_CDP_MODE:
+        result = await probe_session(timeout_s=15.0)
+        return {
+            **result,
+            "version": "remote Browser Run",
+            "page_targets": None,
+            "window": "not available for remote headless browser",
+        }
     probe = await asyncio.to_thread(_probe_active_cdp, timeout_s=3.0)
     report: dict[str, Any] = {
         "reachable": False,
@@ -1417,7 +1500,7 @@ def _show_bounds(bounds: Mapping[str, Any]) -> dict[str, int]:
 
 
 async def show_browser_window(target_id: str | None = None) -> dict[str, Any]:
-    """Bring the scraping Chrome window on-screen and activate a page target.
+    """Bring local scraping Chrome on-screen; remote headless browsers have no local window.
 
     Without ``target_id`` the first page target is shown; ``unblock`` passes
     the target of the tab it just opened so the human lands on that page.
@@ -1425,6 +1508,12 @@ async def show_browser_window(target_id: str | None = None) -> dict[str, Any]:
     big enough to work in) and the target activated. No page is opened and no
     website is requested: only browser-level CDP commands are sent.
     """
+    if _REMOTE_CDP_MODE:
+        return {
+            "ok": False,
+            "reachable": True,
+            "reason": "Browser Run is headless and has no local window to show",
+        }
     probe = await asyncio.to_thread(_probe_active_cdp, timeout_s=3.0)
     if probe.state is not CdpPortState.READY:
         held = probe.state is CdpPortState.HELD
@@ -2214,6 +2303,11 @@ async def open_page(
         try:
             page = await stack.enter_async_context(_playwright_page(url, wait_ms, **page_options))
         except _CdpConnectTimeout as attach_exc:
+            if _REMOTE_CDP_MODE:
+                raise TransportDownError(
+                    "authenticated remote CDP attach timed out; the remote provider does not expose "
+                    "the local Chrome raw-HTTP fallback routes"
+                ) from attach_exc
             try:
                 page = await stack.enter_async_context(_raw_cdp_page(url, wait_ms, **page_options))
             except (NavBlocked, NavigationPolicyError):
