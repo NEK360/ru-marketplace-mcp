@@ -1072,11 +1072,7 @@ def parse_search(html: str) -> dict[str, Any]:
         title_node = _as_dict(payload.get("title"))
         gallery = _as_dict(payload.get("gallery"))
         media = _as_list(gallery.get("mediaItems"))
-        media_images = [
-            _picture_url(_as_dict(entry).get("picture"))
-            for entry in media
-            if isinstance(entry, dict)
-        ]
+        media_images = [_picture_url(_as_dict(entry).get("picture")) for entry in media if isinstance(entry, dict)]
         image_urls = _merged_image_urls(
             media_images[0] if media_images else "",
             [*media_images[1:], *dom_images.get(str(product_id), [])],
