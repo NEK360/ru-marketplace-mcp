@@ -14,7 +14,7 @@ validated Cloudflare Browser Run endpoint.
 # START_MODULE_CONTRACT
 # PURPOSE: Drive owned tabs over local Chrome or authenticated Cloudflare Browser Run CDP.
 # SCOPE: Local dedicated-profile autostart and loopback fallback; optional authenticated Cloudflare Browser Run WebSocket; shared remote session reuse; Playwright/raw fallback; host policy, snapshots and opt-in Ozon OS identity.
-# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,raw_targets; stdlib.
+# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,cdp_status,raw_targets,remote_cdp; stdlib.
 # LINKS: M-CHROME-CDP; M-CDP-PORT; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
@@ -91,9 +91,14 @@ from mcp_core.redact import redact_error_text
 from mcp_core.transport import cdp_port, nav_guard
 from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_budget
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
-from mcp_core.transport.raw_targets import close_target
-from mcp_core.transport.remote_cdp import RemoteBrowserSession, remote_cdp_config as _remote_cdp_config
 from mcp_core.transport import cdp_status
+from mcp_core.transport.cdp_status import is_off_screen as _is_off_screen
+from mcp_core.transport.raw_targets import close_target
+from mcp_core.transport.remote_cdp import (
+    PlaywrightBrowserCdpChannel as _PlaywrightBrowserCdpChannel,
+    RemoteBrowserSession,
+    remote_cdp_config as _remote_cdp_config,
+)
 
 # websockets ships with the cdp extra; stay importable without it (the raw-CDP
 # fallback raises a clear error instead).
@@ -1245,9 +1250,6 @@ async def current_page_url(page: PageLike) -> str:
 # The Windows stealth launcher parks the window far off-screen (left/top
 # -32000). A window at or beyond this offset is parked, not merely behind
 # another window, and no human can reach it.
-_OFFSCREEN_LIMIT = -10000
-
-from mcp_core.transport.cdp_status import is_off_screen as _is_off_screen
 async def _move_window_on_screen(
     send: Callable[[str, dict[str, Any] | None], Awaitable[Any]],
     window_id: int,
@@ -1303,16 +1305,6 @@ async def reveal_owned_page(page: PageLike) -> bool:
                 await asyncio.wait_for(session.detach(), timeout=_RAW_CONNECT_TIMEOUT_S)
             except Exception:
                 pass
-
-
-class _PlaywrightBrowserCdpChannel:
-    """Browser-level CDP commands over the shared Playwright connection."""
-
-    def __init__(self, session: Any) -> None:
-        self._session = session
-
-    async def _send(self, method: str, params: dict[str, Any] | None = None) -> Any:
-        return await self._session.send(method, params or {})
 
 
 @asynccontextmanager
