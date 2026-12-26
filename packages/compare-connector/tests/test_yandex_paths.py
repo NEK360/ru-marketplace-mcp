@@ -106,7 +106,6 @@ async def test_compare_keeps_yandex_product_gallery_images(monkeypatch):
     assert result.offers[0].images == [first, second]
 
 
-
 # ------------------------------------------------------------------- R01 ------
 
 
