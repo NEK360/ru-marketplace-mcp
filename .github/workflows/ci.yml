@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, 'feature/marketplace-search-images']
     types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
