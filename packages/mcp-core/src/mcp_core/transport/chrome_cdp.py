@@ -159,7 +159,7 @@ def _remote_cdp_config(environ: Mapping[str, str] | None = None) -> tuple[str | 
 
 _REMOTE_CDP_WS_ENDPOINT, _REMOTE_CDP_AUTH_TOKEN = _remote_cdp_config()
 _REMOTE_CDP_MODE = _REMOTE_CDP_WS_ENDPOINT is not None
-if _REMOTE_CDP_MODE:
+if _REMOTE_CDP_WS_ENDPOINT is not None:
     _remote_parts = urlsplit(_REMOTE_CDP_WS_ENDPOINT)
     CDP_HOST = _remote_parts.hostname or "remote-cdp"
     CDP_PORT = _remote_parts.port or 443
