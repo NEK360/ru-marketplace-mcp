@@ -5,6 +5,7 @@ these diagnostic functions separate without creating a circular import.
 """
 
 from __future__ import annotations
+
 # START_MODULE_CONTRACT
 # PURPOSE: Report local or remote CDP status and control the local browser window.
 # SCOPE: Reachability reports, local target/window state, and operator-facing browser show action.
