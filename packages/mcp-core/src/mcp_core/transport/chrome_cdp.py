@@ -132,15 +132,23 @@ def _remote_cdp_config(environ: Mapping[str, str] | None = None) -> tuple[str | 
     endpoint = (env.get("CHROME_CDP_WS_ENDPOINT") or "").strip()
     if not endpoint:
         return None, None
-    parts = urlsplit(endpoint)
+    try:
+        parts = urlsplit(endpoint)
+        port = parts.port
+    except ValueError as exc:
+        raise ValueError("CHROME_CDP_WS_ENDPOINT must be a valid Cloudflare Browser Run URL") from exc
     if (
         parts.scheme != "wss"
-        or not parts.hostname
+        or parts.hostname != "api.cloudflare.com"
+        or port not in (None, 443)
+        or not re.fullmatch(r"/client/v4/accounts/[^/]+/browser-run/devtools/browser", parts.path)
         or parts.username is not None
         or parts.password is not None
         or parts.fragment
     ):
-        raise ValueError("CHROME_CDP_WS_ENDPOINT must be a credential-free wss:// URL without a fragment")
+        raise ValueError(
+            "CHROME_CDP_WS_ENDPOINT must use the Cloudflare Browser Run wss:// endpoint without embedded credentials"
+        )
     token = (env.get("CHROME_CDP_AUTH_TOKEN") or "").strip()
     if not token:
         raise ValueError("CHROME_CDP_AUTH_TOKEN is required with CHROME_CDP_WS_ENDPOINT")
