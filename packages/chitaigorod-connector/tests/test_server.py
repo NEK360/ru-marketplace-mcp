@@ -431,6 +431,7 @@ async def test_bootstrap_guest_token_falls_back_to_public_get_when_head_is_refus
     assert await server._bootstrap_guest_token() == "Bearer guest.jwt.token"
     assert calls == ["HEAD", "GET"]
 
+
 @pytest.mark.req("R-CHITAIGOROD-CONNECTOR.tier1-books")
 async def test_mcp_client_end_to_end_call(monkeypatch: pytest.MonkeyPatch) -> None:
     stub_get(monkeypatch, 200, load_text("search_master_live.json"))
