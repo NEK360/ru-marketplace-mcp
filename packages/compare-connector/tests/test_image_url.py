@@ -293,6 +293,9 @@ async def test_fixture_image_reaches_compare_offer(monkeypatch, source):
 
     assert len(result.offers) == 1
     assert result.offers[0].model_dump().get("image_url") == IMAGES[source]
+    if source == "yandex_market":
+        assert result.offers[0].images
+        assert result.offers[0].images[0] == result.offers[0].image_url
 
 
 @pytest.mark.req("R-COMPARE-IMAGE-URL")

@@ -78,6 +78,10 @@ from mcp_core.kit import page_link
 from mcp_core.resilience import coerce_price, flatten_text
 from mcp_core.sources import BY_NAME
 
+from .image_extraction import attach_images_to_items as _attach_images_to_items
+from .image_extraction import merged_image_urls as _merged_image_urls
+from .image_extraction import search_images_by_product_id as _extract_search_images_by_product_id
+
 SITE_BASE = "https://market.yandex.ru"
 ALLOWED_HOSTS = BY_NAME["yandex_market"].page_hosts
 
@@ -149,6 +153,10 @@ def _iter_tags(html: str) -> Iterator[str]:
             cursor += 1
         else:
             return
+
+
+def _search_images_by_product_id(html: str) -> dict[str, list[str]]:
+    return _extract_search_images_by_product_id(html, _iter_tags)
 
 
 # Visible copy shown when a query genuinely matched nothing. Distinguishing "no
@@ -778,12 +786,12 @@ def parse_search(html: str) -> dict[str, Any]:
     the offer a card for the same product id defaults to: one id covers a
     product family, and Yandex may show one member in search (REDMOND KM243,
     sku 4668084807) while the card defaults to another (KM245). Rows are
-    SERP-faithful; reconcile them with cards by ``sku_id``, not by product
-    URL.
+    SERP-faithful; reconcile them with cards by ``sku_id``, not by product URL.
     """
     if looks_like_captcha(html):
         return {"status": ParseStatus.CAPTCHA, "items": [], "total": None}
 
+    dom_images = _search_images_by_product_id(html)
     collections = find_search_collections(html)
     source = collections if collections is not None else merge_card_collections(html)
     visible = _first_dict(source.get("visibleSearchResult"))
@@ -804,11 +812,13 @@ def parse_search(html: str) -> dict[str, Any]:
         # carry both prices — read those before the Plus-only schema.org list.
         zone_items = parse_zone_items(html)
         if zone_items:
+            _attach_images_to_items(zone_items, dom_images)
             result["items"] = zone_items
             result["status"] = ParseStatus.OK_ZONE
             return result
         fallback = ldjson_item_list(html)
         if fallback:
+            _attach_images_to_items(fallback, dom_images)
             result["items"] = fallback
             result["status"] = ParseStatus.OK_LDJSON_ONLY
             return result
@@ -848,11 +858,11 @@ def parse_search(html: str) -> dict[str, Any]:
     for place in places:
         if not isinstance(place, dict):
             continue
-        product_id = place.get("productId")
+        product_id_raw = place.get("productId")
         snippet_id = place.get("productSnippetId")
         # Dedupe by snippet: one product can appear several times as different
         # offers, and the snippet is the on-screen position.
-        key = snippet_id or (product_id, place.get("id"))
+        key = snippet_id or (product_id_raw, place.get("id"))
         if key in seen:
             continue
         seen.add(key)
@@ -872,7 +882,7 @@ def parse_search(html: str) -> dict[str, Any]:
             offer_candidate = offers.get(snippet_id[len("prime-") :])
             offer = offer_candidate if isinstance(offer_candidate, dict) else {}
 
-        product = products.get(str(product_id)) if product_id is not None else None
+        product = products.get(str(product_id_raw)) if product_id_raw is not None else None
         product = product if isinstance(product, dict) else {}
 
         price_node = _as_dict(payload.get("price"))
@@ -937,9 +947,14 @@ def parse_search(html: str) -> dict[str, Any]:
         title_node = _as_dict(payload.get("title"))
         gallery = _as_dict(payload.get("gallery"))
         media = _as_list(gallery.get("mediaItems"))
+        media_images = [_picture_url(_as_dict(entry).get("picture")) for entry in media if isinstance(entry, dict)]
+        image_urls = _merged_image_urls(
+            media_images[0] if media_images else "",
+            [*media_images[1:], *dom_images.get(str(product_id_raw), [])],
+        )
 
         row = {
-            "product_id": str(product_id) if product_id is not None else None,
+            "product_id": str(product_id_raw) if product_id_raw is not None else None,
             "sku_id": offer.get("skuId"),
             "title": title_node.get("value") or titles.get("raw") or offer_titles.get("raw") or "",
             "brand": (vendor or {}).get("name") or "",
@@ -955,8 +970,9 @@ def parse_search(html: str) -> dict[str, Any]:
             "rating_count": _to_int(rating_node.get("ratingCount")),
             "in_stock": delivery.get("inStock") if isinstance(delivery.get("inStock"), bool) else None,
             "is_express": bool(delivery.get("isExpress")),
-            "url": _absolute_url((_as_dict(place.get("urls"))).get("direct"), product_id, product.get("slug")),
-            "image": _picture_url((media[0] or {}).get("picture") if media else None),
+            "url": _absolute_url((_as_dict(place.get("urls"))).get("direct"), product_id_raw, product.get("slug")),
+            "image": image_urls[0] if image_urls else "",
+            "images": image_urls,
             "source": "ssr",
         }
         # The raw text of money the shared parser refused, so the connector can
@@ -1131,6 +1147,10 @@ def parse_card(html: str) -> dict[str, Any]:
     if not stars:
         stars = _stars_from_distribution(reviews_collection.get("distribution"))
 
+    card_image_urls = _merged_image_urls(
+        str(fallback.get("image") or ""),
+        _search_images_by_product_id(html).get(str(product_id or "")),
+    )
     result = {
         "status": ParseStatus.OK,
         "product_id": str(product_id) if product_id else "",
@@ -1138,7 +1158,8 @@ def parse_card(html: str) -> dict[str, Any]:
         "title": str(title_node.get("title") or fallback.get("title") or ""),
         "brand": str(vendor_node.get("name") or fallback.get("brand") or ""),
         "description": str(fallback.get("description") or ""),
-        "image": str(fallback.get("image") or ""),
+        "image": card_image_urls[0] if card_image_urls else "",
+        "images": card_image_urls,
         "seller": str(shop_info.get("shopName") or shop_info.get("name") or business_stats.get("shopName") or ""),
         # The everyday price is the explicit regular price, never the
         # subscriber amount: a card without one has an unknown everyday price.

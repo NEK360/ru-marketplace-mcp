@@ -73,6 +73,39 @@ def _serve_yandex(monkeypatch, page: str) -> None:
     monkeypatch.setattr(compare_server, "SOURCES", {"yandex_market": yandex_server})
 
 
+@pytest.mark.req("R-COMPARE-IMAGE-URL")
+async def test_compare_keeps_yandex_product_gallery_images(monkeypatch):
+    first = "https://avatars.mds.yandex.net/get-mpic/42/primary/orig"
+    second = "https://avatars.mds.yandex.net/get-mpic/42/alternate/orig"
+
+    async def fake_search(query: str, page: int = 1, limit: int = 12, ctx=None):
+        return yandex_server.YandexSearchResponse(
+            query=query,
+            returned=1,
+            items=[
+                yandex_server.YandexProduct(
+                    product_id="123456",
+                    sku_id="sku1",
+                    title="ACME X100",
+                    price_rub=3983,
+                    currency="RUR",
+                    url="https://market.yandex.ru/card/acme-x100/123456",
+                    image=first,
+                    images=[first, second],
+                )
+            ],
+        )
+
+    monkeypatch.setattr(yandex_server, "yandex_search", fake_search)
+    monkeypatch.setattr(compare_server, "SOURCES", {"yandex_market": yandex_server})
+
+    result = await compare_server.compare_prices(query="ACME X100", sources=["yandex_market"])
+
+    assert len(result.offers) == 1
+    assert result.offers[0].image_url == first
+    assert result.offers[0].images == [first, second]
+
+
 # ------------------------------------------------------------------- R01 ------
 
 

@@ -104,7 +104,11 @@ class MarketOffer(BaseModel):
     url: str = Field(default="", description="Direct product URL.")
     image_url: str = Field(
         default="",
-        description="Product image URL from the existing search data; empty when unknown, signed or expiring. No image fetch.",
+        description="Primary product image URL from existing search data; empty when unknown, signed or expiring. No image fetch.",
+    )
+    images: list[str] = Field(
+        default_factory=list,
+        description="Additional unsigned product image URLs when the marketplace exposes a gallery; no image fetch.",
     )
     identity: ProductIdentity = Field(
         default_factory=ProductIdentity,
@@ -178,6 +182,19 @@ class MarketOffer(BaseModel):
         except ValueError:
             return ""
         return url
+
+    @field_validator("images", mode="before")
+    @classmethod
+    def _search_image_urls(cls, value: object) -> list[str]:
+        """R-COMPARE-IMAGE-URL: keep a small unique list using the same unsigned URL policy as image_url."""
+        if not isinstance(value, (list, tuple)):
+            return []
+        urls: list[str] = []
+        for candidate in value[:8]:
+            normalized = cls._search_image_url(candidate)
+            if normalized and normalized not in urls:
+                urls.append(normalized)
+        return urls
 
     @model_validator(mode="after")
     def _mirror_rouble_price_into_native(self) -> MarketOffer:

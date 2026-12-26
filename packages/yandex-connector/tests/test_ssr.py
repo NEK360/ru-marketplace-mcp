@@ -8,6 +8,7 @@ preserves the exact nesting, so a structural change upstream still shows up here
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -46,6 +47,60 @@ def card_no_rating() -> str:
 
 
 # ------------------------------------------------------------------ search ----
+
+
+def test_zone_search_recovers_product_image_from_its_card_anchor_when_jsonld_image_is_missing():
+    html = load("search_telefon_zone.html")
+    html, removed = re.subn(
+        r'("image"\s*:\s*")https://avatars\.mds\.yandex\.net/[^"]*(")',
+        r"\1\2",
+        html,
+    )
+    assert removed >= 1, "fixture should contain a schema.org image to remove"
+
+    result = ssr.parse_search(html)
+    assert result["status"] == ssr.ParseStatus.OK_ZONE
+    item = next(row for row in result["items"] if row["product_id"] == "4315891968")
+    expected = "https://avatars.mds.yandex.net/get-mpic/16334235/2a0000019ef4d84383b977b567ce574dd4ff/orig"
+    assert item["image"] == expected
+    assert expected in item["images"]
+
+
+def test_product_image_extractor_uses_exact_src_and_ignores_images_outside_market_cards():
+    primary = "https://avatars.mds.yandex.net/get-mpic/42/primary/orig"
+    external_card_image = "https://avatars.mds.yandex.net/get-mpic/42/external/orig"
+    html = (
+        '<a href="/card/product/123">'
+        '<img data-src="https://avatars.mds.yandex.net/get-mpic/42/lazy/orig" '
+        f'src="{primary}"></a>'
+        '<a href="https://evil.example/card/product/123">'
+        f'<img src="{external_card_image}"></a>'
+    )
+
+    assert ssr._search_images_by_product_id(html) == {"123": [primary]}
+
+
+def test_product_image_extractor_falls_back_to_the_largest_srcset_candidate():
+    largest = "https://avatars.mds.yandex.net/get-mpic/42/600/orig"
+    html = (
+        '<a href="/card/product/123">'
+        '<img src="/img/placeholder.gif" '
+        'srcset="https://avatars.mds.yandex.net/get-mpic/42/120/orig 120w, '
+        f'{largest} 600w"></a>'
+    )
+
+    assert ssr._search_images_by_product_id(html) == {"123": [largest]}
+
+
+def test_product_image_extractor_rejects_non_yandex_cdn_and_credentials():
+    html = (
+        '<a href="/card/product/123">'
+        '<img src="https://evil.example/photo.jpg">'
+        '<img src="https://user:pass@avatars.mds.yandex.net/photo.jpg">'
+        "</a>"
+    )
+
+    assert ssr._search_images_by_product_id(html) == {}
 
 
 def test_search_extracts_products_and_result_metadata(search_washer):
