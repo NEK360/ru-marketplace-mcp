@@ -5,17 +5,16 @@ These tests do not create a Cloudflare session or contact external services.
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
-
 import pytest
-from mcp_core.transport import cdp_probe, chrome_cdp
+
+from mcp_core.transport import cdp_probe, chrome_cdp, remote_cdp
 
 ENDPOINT = "wss://api.cloudflare.com/client/v4/accounts/test-account/browser-run/devtools/browser"
 TOKEN = "test-token-not-a-real-secret"
 
 
 def test_remote_cdp_config_accepts_wss_and_keeps_token_separate() -> None:
-    endpoint, token = chrome_cdp._remote_cdp_config(
+    endpoint, token = remote_cdp.remote_cdp_config(
         {
             "CHROME_CDP_WS_ENDPOINT": ENDPOINT,
             "CHROME_CDP_AUTH_TOKEN": TOKEN,
@@ -42,7 +41,7 @@ def test_remote_cdp_config_accepts_wss_and_keeps_token_separate() -> None:
 )
 def test_remote_cdp_config_rejects_unsafe_endpoint_shapes(endpoint: str) -> None:
     with pytest.raises(ValueError):
-        chrome_cdp._remote_cdp_config(
+        remote_cdp.remote_cdp_config(
             {
                 "CHROME_CDP_WS_ENDPOINT": endpoint,
                 "CHROME_CDP_AUTH_TOKEN": TOKEN,
@@ -52,7 +51,7 @@ def test_remote_cdp_config_rejects_unsafe_endpoint_shapes(endpoint: str) -> None
 
 def test_remote_cdp_config_requires_a_separate_bearer_token() -> None:
     with pytest.raises(ValueError, match="CHROME_CDP_AUTH_TOKEN"):
-        chrome_cdp._remote_cdp_config({"CHROME_CDP_WS_ENDPOINT": ENDPOINT})
+        remote_cdp.remote_cdp_config({"CHROME_CDP_WS_ENDPOINT": ENDPOINT})
 
 
 @pytest.mark.parametrize(
@@ -65,7 +64,7 @@ def test_remote_cdp_config_requires_a_separate_bearer_token() -> None:
 )
 def test_remote_cdp_config_rejects_control_characters_in_bearer_token(token: str) -> None:
     with pytest.raises(ValueError, match="control characters"):
-        chrome_cdp._remote_cdp_config(
+        remote_cdp.remote_cdp_config(
             {
                 "CHROME_CDP_WS_ENDPOINT": ENDPOINT,
                 "CHROME_CDP_AUTH_TOKEN": token,
@@ -124,20 +123,13 @@ async def test_remote_browser_session_is_authenticated_and_reused(monkeypatch: p
         async def __aexit__(self, *_args: object) -> None:
             return None
 
-    monkeypatch.setattr(chrome_cdp, "async_playwright", lambda: FakeManager())
-    monkeypatch.setattr(chrome_cdp, "_REMOTE_CDP_MODE", True)
-    monkeypatch.setattr(chrome_cdp, "CDP_URL", ENDPOINT)
-    monkeypatch.setattr(chrome_cdp, "_REMOTE_CDP_AUTH_TOKEN", TOKEN)
-    monkeypatch.setattr(chrome_cdp, "_REMOTE_PLAYWRIGHT_MANAGER", None)
-    monkeypatch.setattr(chrome_cdp, "_REMOTE_BROWSER", None)
-    monkeypatch.setattr(chrome_cdp, "_REMOTE_BROWSER_LOOP", None)
-    monkeypatch.setattr(chrome_cdp, "_REMOTE_BROWSER_LOCK", None)
+    monkeypatch.setattr(remote_cdp, "async_playwright", lambda: FakeManager())
+    remote = remote_cdp.RemoteBrowserSession(ENDPOINT, TOKEN)
 
-    async with chrome_cdp._attach_browser() as first:
-        assert first.is_connected()
-    async with chrome_cdp._attach_browser() as second:
-        assert second is first
+    first = await remote.get_browser()
+    second = await remote.get_browser()
 
+    assert first is second
     assert captured["endpoint"] == ENDPOINT
     assert captured["headers"] == {"Authorization": f"Bearer {TOKEN}"}
     assert captured["connect_count"] == 1
@@ -158,18 +150,32 @@ async def test_remote_browser_channel_uses_the_shared_playwright_session(monkeyp
             captured["detached"] = True
 
     class FakeBrowser:
+        def is_connected(self) -> bool:
+            return True
+
         async def new_browser_cdp_session(self) -> FakeSession:
             captured["session_created"] = True
             return FakeSession()
 
-    @asynccontextmanager
-    async def fake_attach_browser():
-        yield FakeBrowser()
+    class FakeChromium:
+        async def connect_over_cdp(self, endpoint: str, **_kwargs: object) -> FakeBrowser:
+            captured["endpoint"] = endpoint
+            return FakeBrowser()
 
-    monkeypatch.setattr(chrome_cdp, "_REMOTE_CDP_MODE", True)
-    monkeypatch.setattr(chrome_cdp, "_attach_browser", fake_attach_browser)
+    class FakePlaywright:
+        chromium = FakeChromium()
 
-    async with chrome_cdp._browser_cdp_channel() as channel:
+    class FakeManager:
+        async def start(self) -> FakePlaywright:
+            return FakePlaywright()
+
+        async def __aexit__(self, *_args: object) -> None:
+            return None
+
+    monkeypatch.setattr(remote_cdp, "async_playwright", lambda: FakeManager())
+    remote = remote_cdp.RemoteBrowserSession(ENDPOINT, TOKEN)
+
+    async with remote.browser_cdp_channel() as channel:
         result = await channel._send("Target.createTarget", {"url": "https://example.com"})
 
     assert result == {"targetId": "target-1"}
@@ -179,7 +185,7 @@ async def test_remote_browser_channel_uses_the_shared_playwright_session(monkeyp
 
 
 def test_remote_endpoint_status_does_not_claim_a_live_handshake(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(chrome_cdp, "_REMOTE_CDP_MODE", True)
+    monkeypatch.setattr(chrome_cdp, "_REMOTE_CDP_SESSION", object())
 
     status = chrome_cdp.cdp_endpoint_status()
 
