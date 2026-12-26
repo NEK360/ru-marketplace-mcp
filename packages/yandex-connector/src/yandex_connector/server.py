@@ -383,6 +383,14 @@ def _refused_price_warnings(offers: list[dict[str, Any]]) -> list[str]:
 
 
 def _to_product(raw: dict[str, Any]) -> YandexProduct:
+    image = str(raw.get("image") or "")
+    images = [
+        str(candidate)
+        for candidate in (raw.get("images") or [])
+        if isinstance(candidate, str) and candidate
+    ] if isinstance(raw.get("images"), list) else []
+    if image and image not in images:
+        images.insert(0, image)
     return YandexProduct(
         product_id=str(raw.get("product_id") or ""),
         sku_id=str(raw.get("sku_id") or ""),
@@ -398,7 +406,8 @@ def _to_product(raw: dict[str, Any]) -> YandexProduct:
         in_stock=raw.get("in_stock"),
         is_express=bool(raw.get("is_express")),
         url=str(raw.get("url") or ""),
-        image=str(raw.get("image") or ""),
+        image=image or (images[0] if images else ""),
+        images=images,
     )
 
 
@@ -656,6 +665,7 @@ async def yandex_card(
             seller=parsed.get("seller", ""),
             description=parsed.get("description", ""),
             image=parsed.get("image", ""),
+            images=parsed.get("images") or ([parsed.get("image")] if parsed.get("image") else []),
             price_rub=parsed.get("price_rub"),
             price_with_plus=parsed.get("price_with_plus"),
             price_before_discount_rub=parsed.get("price_before_discount_rub"),
