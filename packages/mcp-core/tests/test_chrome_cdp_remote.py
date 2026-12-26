@@ -136,6 +136,40 @@ async def test_remote_browser_session_is_authenticated_and_reused(monkeypatch: p
     assert TOKEN not in str(captured["endpoint"])
 
 
+@pytest.mark.asyncio
+async def test_remote_browser_channel_uses_the_shared_playwright_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    class FakeSession:
+        async def send(self, method: str, params: dict[str, object]) -> dict[str, object]:
+            captured["method"] = method
+            captured["params"] = params
+            return {"targetId": "target-1"}
+
+        async def detach(self) -> None:
+            captured["detached"] = True
+
+    class FakeBrowser:
+        async def new_browser_cdp_session(self) -> FakeSession:
+            captured["session_created"] = True
+            return FakeSession()
+
+    @asynccontextmanager
+    async def fake_attach_browser():
+        yield FakeBrowser()
+
+    monkeypatch.setattr(chrome_cdp, "_REMOTE_CDP_MODE", True)
+    monkeypatch.setattr(chrome_cdp, "_attach_browser", fake_attach_browser)
+
+    async with chrome_cdp._browser_cdp_channel() as channel:
+        result = await channel._send("Target.createTarget", {"url": "https://example.com"})
+
+    assert result == {"targetId": "target-1"}
+    assert captured["method"] == "Target.createTarget"
+    assert captured["session_created"] is True
+    assert captured["detached"] is True
+
+
 def test_remote_endpoint_status_does_not_claim_a_live_handshake(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(chrome_cdp, "_REMOTE_CDP_MODE", True)
 
