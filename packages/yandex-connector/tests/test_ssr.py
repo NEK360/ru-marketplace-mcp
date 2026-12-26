@@ -53,8 +53,8 @@ def card_no_rating() -> str:
 def test_zone_search_recovers_product_image_from_its_card_anchor_when_jsonld_image_is_missing():
     html = load("search_telefon_zone.html")
     html, removed = re.subn(
-        r'("image"\\s*:\\s*")https://avatars\\.mds\\.yandex\\.net/[^"]*(")',
-        r'\\1\\2',
+        r'("image"\s*:\s*")https://avatars\.mds\.yandex\.net/[^"]*(")',
+        r'\1\2',
         html,
     )
     assert removed >= 1, "fixture should contain a schema.org image to remove"
