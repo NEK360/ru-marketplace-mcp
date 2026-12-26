@@ -201,6 +201,8 @@ def _remote_websocket_options() -> dict[str, Any]:
     """websockets>=17 uses additional_headers for the authenticated upgrade."""
     headers = _remote_cdp_headers()
     return {"additional_headers": headers} if headers else {}
+
+
 _active_fallback_port: int | None = None
 SCRAPING_PROFILE = os.environ.get("CHROME_SCRAPING_PROFILE", str(_default_profile_dir()))
 
