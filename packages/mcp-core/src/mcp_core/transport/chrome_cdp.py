@@ -6,12 +6,14 @@ Threat model mitigations:
 3. ``open_page`` http(s) scheme guard (no ``file:///``).
 4. Caller-side host allowlists before navigation and on final URL.
 
-No credentials are stored, read, or transmitted by this module. Binaries,
-profiles, and window stealth resolve per platform (Windows / macOS / Linux).
+Marketplace account credentials and browser profile data are not extracted
+or persisted by this module. In optional remote mode, the Cloudflare API token
+is read from the service environment and sent only as a Bearer header to the
+validated Cloudflare Browser Run endpoint.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Drive owned tabs in the operator's authenticated Chrome over CDP.
-# SCOPE: Dedicated-profile autostart, loopback fallback port reuse/selection, Playwright/raw fallback, host policy, snapshots and opt-in Ozon OS identity.
+# PURPOSE: Drive owned tabs over local Chrome or authenticated Cloudflare Browser Run CDP.
+# SCOPE: Local dedicated-profile autostart and loopback fallback; optional authenticated Cloudflare Browser Run WebSocket; shared remote session reuse; Playwright/raw fallback; host policy, snapshots and opt-in Ozon OS identity.
 # DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,raw_targets; stdlib.
 # LINKS: M-CHROME-CDP; M-CDP-PORT; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4.
 # END_MODULE_CONTRACT
@@ -26,9 +28,13 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 # start_browser: Operator launch, visible by default, with a report instead of an exception.
 # _hide_chrome_windows: Hide confirmed profile windows unless handoff guards exist.
 # _windows_profile_match_expr: PowerShell regex for our --user-data-dir, quoted or bare, never a sibling.
+# _remote_cdp_config: Validate the Cloudflare Browser Run WSS endpoint and separate API token.
+# _remote_cdp_headers: Build the Bearer Authorization header without putting the token in the URL.
+# _remote_websocket_options: Adapt remote auth headers to the websockets connection options.
+# _get_remote_browser: Create and reuse one authenticated Browser Run session per API process.
 # _CdpConnectTimeout: Preserve raw fallback while reporting a transport-down attach timeout.
-# get_browser: Check DevTools readiness and autostart only on a free loopback port.
-# _attach_browser: Attach Playwright, diagnose timeout tab counts and bound detach without shutdown.
+# get_browser: Check DevTools readiness and autostart only on a free loopback port, or reuse remote CDP.
+# _attach_browser: Attach Playwright locally or return the shared remote session.
 # _cdp_http_json: Fetch and parse one CDP HTTP endpoint.
 # _page_target_count: Count HTTP page targets or report an unavailable list.
 # _page_targets: The page targets of a /json/list answer, in Chrome's order.
@@ -42,7 +48,9 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 # current_page_url: Refresh raw main-frame URL without extracting document content.
 # reveal_owned_page: Best-effort foreground activation of only the owned target.
 # _move_window_on_screen: Un-minimize a window and park it on-screen (shared with browser show).
-# cdp_endpoint_status: Read /json/version and the page count without starting or driving Chrome.
+# _PlaywrightBrowserCdpChannel: Adapt browser-level CDP commands to a Playwright CDPSession.
+# _browser_cdp_channel: Yield a browser-level CDP channel using local raw CDP or the shared remote connection.
+# cdp_endpoint_status: Read local /json/version or report remote configuration without claiming reachability.
 # browser_status: Report CDP reachability, Chrome version, page count and window state.
 # show_browser_window: Move the scraping Chrome window on-screen and activate the first or named target.
 # open_tabs: Open pages in new tabs over browser-level CDP; never navigates or closes an existing tab.
