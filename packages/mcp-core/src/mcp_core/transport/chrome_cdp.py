@@ -1377,7 +1377,7 @@ async def _browser_cdp_channel() -> AsyncIterator[_RawCdpPage]:
     if not browser_ws:
         raise RuntimeError(f"CDP endpoint on {CDP_HOST}:{CDP_PORT} returned no websocket URL")
     async with _websockets.connect(
-        browser_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S
+        browser_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S, **_remote_websocket_options()
     ) as bws:
         yield _RawCdpPage(bws, "")
 
@@ -1682,7 +1682,7 @@ async def _raw_cdp_page(
         raise RuntimeError(f"CDP endpoint on {CDP_HOST}:{CDP_PORT} returned no websocket URL")
 
     async with _websockets.connect(
-        browser_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S
+        browser_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S, **_remote_websocket_options()
     ) as bws:
         browser = _RawCdpPage(bws, "")
         created = await browser._send("Target.createTarget", _create_target_params(), timeout=_RAW_CONNECT_TIMEOUT_S)
@@ -1711,7 +1711,7 @@ async def _raw_cdp_page(
             page_ws = urlunsplit(parts._replace(netloc=_ws_netloc()))
 
             async with _websockets.connect(
-                page_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S
+                page_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S, **_remote_websocket_options()
             ) as pws:
                 page = _RawCdpPage(pws, target_id)
                 await page._send("Page.enable", timeout=_RAW_CONNECT_TIMEOUT_S)
@@ -1842,7 +1842,7 @@ async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
     owned: set[str] = set()
     try:
         async with _websockets.connect(
-            browser_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S
+            browser_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S, **_remote_websocket_options()
         ) as bws:
             browser = _RawCdpPage(bws, "")
 
@@ -1909,7 +1909,7 @@ async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
                     urlsplit(browser_ws)._replace(path=f"/devtools/page/{target_id}", query="", fragment="")
                 )
                 async with _websockets.connect(
-                    page_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S
+                    page_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S, **_remote_websocket_options()
                 ) as pws:
                     page = _RawCdpPage(pws, target_id)
                     await page._send("Page.enable", timeout=_RAW_CONNECT_TIMEOUT_S)
