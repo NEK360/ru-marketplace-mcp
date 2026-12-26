@@ -249,7 +249,7 @@ Create a Cloudflare API token with **Browser Run - Edit** permission and keep th
 token in the MCP server's secret environment. Configure:
 
 ```bash
-CHROME_CDP_WS_ENDPOINT="wss://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/browser-run/devtools/browser?keep_alive=600000"
+CHROME_CDP_WS_ENDPOINT="wss://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/browser-run/devtools/browser"
 CHROME_CDP_AUTH_TOKEN="<CLOUDFLARE_API_TOKEN>"
 ```
 
