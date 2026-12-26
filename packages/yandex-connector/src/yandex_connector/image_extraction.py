@@ -12,7 +12,7 @@
 # attach_images_to_items: Add the image gallery to parsed zone/JSON-LD item rows.
 # END_MODULE_MAP
 
-from __future__ import annotations
+from __future__ import annotations  # noqa: I001
 
 import html as _html
 import re
