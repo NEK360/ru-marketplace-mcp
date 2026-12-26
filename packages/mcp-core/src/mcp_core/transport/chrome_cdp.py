@@ -28,10 +28,6 @@ validated Cloudflare Browser Run endpoint.
 # start_browser: Operator launch, visible by default, with a report instead of an exception.
 # _hide_chrome_windows: Hide confirmed profile windows unless handoff guards exist.
 # _windows_profile_match_expr: PowerShell regex for our --user-data-dir, quoted or bare, never a sibling.
-# _remote_cdp_config: Validate the Cloudflare Browser Run WSS endpoint and separate API token.
-# _remote_cdp_headers: Build the Bearer Authorization header without putting the token in the URL.
-# _remote_websocket_options: Adapt remote auth headers to the websockets connection options.
-# _get_remote_browser: Create and reuse one authenticated Browser Run session per API process.
 # _CdpConnectTimeout: Preserve raw fallback while reporting a transport-down attach timeout.
 # get_browser: Check DevTools readiness and autostart only on a free loopback port, or reuse remote CDP.
 # _attach_browser: Attach Playwright locally or return the shared remote session.
@@ -48,7 +44,6 @@ validated Cloudflare Browser Run endpoint.
 # current_page_url: Refresh raw main-frame URL without extracting document content.
 # reveal_owned_page: Best-effort foreground activation of only the owned target.
 # _move_window_on_screen: Un-minimize a window and park it on-screen (shared with browser show).
-# _PlaywrightBrowserCdpChannel: Adapt browser-level CDP commands to a Playwright CDPSession.
 # _browser_cdp_channel: Yield a browser-level CDP channel using local raw CDP or the shared remote connection.
 # cdp_endpoint_status: Read local /json/version or report remote configuration without claiming reachability.
 # browser_status: Report CDP reachability, Chrome version, page count and window state.
@@ -97,6 +92,11 @@ from mcp_core.transport import cdp_port, nav_guard
 from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_budget
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
 from mcp_core.transport.raw_targets import close_target
+from mcp_core.transport.remote_cdp import (
+    PlaywrightBrowserCdpChannel as _PlaywrightBrowserCdpChannel,
+    RemoteBrowserSession,
+    remote_cdp_config as _remote_cdp_config,
+)
 
 # websockets ships with the cdp extra; stay importable without it (the raw-CDP
 # fallback raises a clear error instead).
@@ -134,37 +134,6 @@ def _ws_netloc(host: str | None = None, port: int | None = None) -> str:
     return f"{_url_host(CDP_HOST if host is None else host)}:{CDP_PORT if port is None else port}"
 
 
-def _remote_cdp_config(environ: Mapping[str, str] | None = None) -> tuple[str | None, str | None]:
-    """Read an authenticated remote CDP websocket endpoint without exposing credentials."""
-    env = os.environ if environ is None else environ
-    endpoint = (env.get("CHROME_CDP_WS_ENDPOINT") or "").strip()
-    if not endpoint:
-        return None, None
-    try:
-        parts = urlsplit(endpoint)
-        port = parts.port
-    except ValueError as exc:
-        raise ValueError("CHROME_CDP_WS_ENDPOINT must be a valid Cloudflare Browser Run URL") from exc
-    if (
-        parts.scheme != "wss"
-        or parts.hostname != "api.cloudflare.com"
-        or port not in (None, 443)
-        or not re.fullmatch(r"/client/v4/accounts/[^/]+/browser-run/devtools/browser", parts.path)
-        or parts.username is not None
-        or parts.password is not None
-        or parts.fragment
-    ):
-        raise ValueError(
-            "CHROME_CDP_WS_ENDPOINT must use the Cloudflare Browser Run wss:// endpoint without embedded credentials"
-        )
-    token = (env.get("CHROME_CDP_AUTH_TOKEN") or "").strip()
-    if not token:
-        raise ValueError("CHROME_CDP_AUTH_TOKEN is required with CHROME_CDP_WS_ENDPOINT")
-    if any(ord(char) < 0x20 or ord(char) == 0x7F for char in token):
-        raise ValueError("CHROME_CDP_AUTH_TOKEN must not contain control characters")
-    return endpoint, token
-
-
 _REMOTE_CDP_WS_ENDPOINT, _REMOTE_CDP_AUTH_TOKEN = _remote_cdp_config()
 _REMOTE_CDP_MODE = _REMOTE_CDP_WS_ENDPOINT is not None
 if _REMOTE_CDP_WS_ENDPOINT is not None:
@@ -181,26 +150,11 @@ else:
 
 _PORT_STATE_LOCK = threading.Lock()
 
-# Cloudflare Browser Run creates a browser session when the WebSocket is opened.
-# Keep one authenticated connection per API process instead of acquiring a new
-# session for every marketplace tool call (the free tier rate-limits acquisitions).
-_REMOTE_PLAYWRIGHT_MANAGER: Any = None
-_REMOTE_BROWSER: Browser | None = None
-_REMOTE_BROWSER_LOOP: asyncio.AbstractEventLoop | None = None
-_REMOTE_BROWSER_LOCK: asyncio.Lock | None = None
-
-
-def _remote_cdp_headers() -> dict[str, str]:
-    """Return the remote CDP authentication header; never log or embed the token in URLs."""
-    if not _REMOTE_CDP_AUTH_TOKEN:
-        return {}
-    return {"Authorization": f"Bearer {_REMOTE_CDP_AUTH_TOKEN}"}
-
-
-def _remote_websocket_options() -> dict[str, Any]:
-    """websockets>=17 uses additional_headers for the authenticated upgrade."""
-    headers = _remote_cdp_headers()
-    return {"additional_headers": headers} if headers else {}
+_REMOTE_CDP_SESSION = (
+    RemoteBrowserSession(_REMOTE_CDP_WS_ENDPOINT, _REMOTE_CDP_AUTH_TOKEN)
+    if _REMOTE_CDP_WS_ENDPOINT is not None and _REMOTE_CDP_AUTH_TOKEN is not None
+    else None
+)
 
 
 _active_fallback_port: int | None = None
@@ -737,59 +691,17 @@ async def get_browser() -> AsyncIterator[Browser]:
         yield browser
 
 
-async def _get_remote_browser() -> Browser:
-    """Acquire one authenticated remote browser session and reuse it across tool calls."""
-    global _REMOTE_PLAYWRIGHT_MANAGER, _REMOTE_BROWSER, _REMOTE_BROWSER_LOOP, _REMOTE_BROWSER_LOCK
-
-    loop = asyncio.get_running_loop()
-    if _REMOTE_BROWSER_LOOP is not None and _REMOTE_BROWSER_LOOP is not loop:
-        raise RuntimeError("the shared remote Browser Run session is bound to another event loop")
-    if _REMOTE_BROWSER_LOCK is None:
-        _REMOTE_BROWSER_LOCK = asyncio.Lock()
-        _REMOTE_BROWSER_LOOP = loop
-
-    async with _REMOTE_BROWSER_LOCK:
-        if _REMOTE_BROWSER is not None and _REMOTE_BROWSER.is_connected():
-            return _REMOTE_BROWSER
-
-        if _REMOTE_PLAYWRIGHT_MANAGER is not None:
-            try:
-                await _REMOTE_PLAYWRIGHT_MANAGER.__aexit__(None, None, None)
-            except Exception:
-                pass
-            _REMOTE_PLAYWRIGHT_MANAGER = None
-            _REMOTE_BROWSER = None
-
-        manager = async_playwright()
-        playwright = await manager.start()
-        try:
-            browser = await playwright.chromium.connect_over_cdp(
-                CDP_URL,
-                headers=_remote_cdp_headers(),
-                timeout=10_000,
-            )
-        except Exception:
-            await manager.__aexit__(None, None, None)
-            raise
-
-        _REMOTE_PLAYWRIGHT_MANAGER = manager
-        _REMOTE_BROWSER = browser
-        _REMOTE_BROWSER_LOOP = loop
-        return browser
-
-
 @asynccontextmanager
 async def _attach_browser() -> AsyncIterator[Browser]:
     """Attach to local Chrome or reuse the process-wide authenticated remote session."""
-    if _REMOTE_CDP_MODE:
-        yield await _get_remote_browser()
+    if _REMOTE_CDP_SESSION is not None:
+        yield await _REMOTE_CDP_SESSION.get_browser()
         return
 
     async with async_playwright() as p:
         try:
             browser = await p.chromium.connect_over_cdp(
                 CDP_URL,
-                headers=_remote_cdp_headers(),
                 timeout=10_000,
             )
         except _PlaywrightTimeoutError as exc:
@@ -875,19 +787,15 @@ async def probe_session(*, timeout_s: float = 15.0) -> dict[str, object]:
                 result["contexts"] = len(browser.contexts)
                 result["reason"] = None
     except _CdpConnectTimeout:
-        if _REMOTE_CDP_MODE:
-            result["reachable"] = False
-            result["reason"] = "remote CDP websocket handshake timed out; raw local-Chrome fallback is unavailable"
-        else:
-            # Playwright cannot attach, but Chrome answers plain CDP — the session
-            # is usable through the raw path, say so instead of claiming it is down.
-            pages = _raw_page_count()
-            result["reachable"] = True
-            result["contexts"] = pages
-            result["reason"] = (
-                f"playwright attach timed out with {pages} tabs open; raw CDP answers. "
-                "Close the tabs the scraping Chrome does not need."
-            )
+        # Playwright cannot attach, but Chrome answers plain CDP — the session
+        # is usable through the raw path, say so instead of claiming it is down.
+        pages = _raw_page_count()
+        result["reachable"] = True
+        result["contexts"] = pages
+        result["reason"] = (
+            f"playwright attach timed out with {pages} tabs open; raw CDP answers. "
+            "Close the tabs the scraping Chrome does not need."
+        )
     except Exception as exc:
         result["reachable"] = False
         # The reason is an answer, not a log line: it reaches the operator and
@@ -960,11 +868,7 @@ def _cdp_http_json(path: str, *, timeout_s: float = 5.0) -> Any:
 
     if _REMOTE_CDP_MODE:
         raise ValueError("remote CDP uses a direct authenticated websocket; HTTP /json discovery is unavailable")
-    request = urllib.request.Request(
-        f"{CDP_URL}{path}",
-        headers=_remote_cdp_headers(),
-    )
-    with urllib.request.urlopen(request, timeout=timeout_s) as resp:
+    with urllib.request.urlopen(f"{CDP_URL}{path}", timeout=timeout_s) as resp:
         return json.loads(resp.read())
 
 
@@ -1451,16 +1355,9 @@ async def _browser_cdp_channel() -> AsyncIterator[_RawCdpPage | _PlaywrightBrows
     own websocket. No target is created, no tab is opened and no page is
     navigated: only browser-level commands are sent over it.
     """
-    if _REMOTE_CDP_MODE:
-        async with _attach_browser() as browser:
-            session = await browser.new_browser_cdp_session()
-            try:
-                yield _PlaywrightBrowserCdpChannel(session)
-            finally:
-                try:
-                    await asyncio.wait_for(session.detach(), timeout=_RAW_CONNECT_TIMEOUT_S)
-                except Exception:
-                    pass
+    if _REMOTE_CDP_SESSION is not None:
+        async with _REMOTE_CDP_SESSION.browser_cdp_channel() as channel:
+            yield channel
         return
 
     if _websockets is None:
@@ -1475,7 +1372,6 @@ async def _browser_cdp_channel() -> AsyncIterator[_RawCdpPage | _PlaywrightBrows
         browser_ws,
         max_size=_RAW_MAX_FRAME_BYTES,
         open_timeout=_RAW_CONNECT_TIMEOUT_S,
-        **_remote_websocket_options(),
     ) as bws:
         yield _RawCdpPage(bws, "")
 
@@ -1488,7 +1384,7 @@ def _cdp_unavailable_reason(probe: CdpProbe) -> str:
 
 def cdp_endpoint_status(*, timeout_s: float = 2.0) -> dict[str, Any]:
     """Read local CDP version and tab count without attaching or autostarting."""
-    if _REMOTE_CDP_MODE:
+    if _REMOTE_CDP_SESSION is not None:
         return {
             "reachable": None,
             "host": CDP_HOST,
@@ -1518,7 +1414,7 @@ def cdp_endpoint_status(*, timeout_s: float = 2.0) -> dict[str, Any]:
 
 async def browser_status() -> dict[str, Any]:
     """Report local Chrome state or verify an authenticated remote Browser Run session."""
-    if _REMOTE_CDP_MODE:
+    if _REMOTE_CDP_SESSION is not None:
         result = await probe_session(timeout_s=15.0)
         return {
             **result,
@@ -1606,7 +1502,7 @@ async def show_browser_window(target_id: str | None = None) -> dict[str, Any]:
     big enough to work in) and the target activated. No page is opened and no
     website is requested: only browser-level CDP commands are sent.
     """
-    if _REMOTE_CDP_MODE:
+    if _REMOTE_CDP_SESSION is not None:
         return {
             "ok": False,
             "reachable": True,
@@ -1783,7 +1679,6 @@ async def _raw_cdp_page(
         browser_ws,
         max_size=_RAW_MAX_FRAME_BYTES,
         open_timeout=_RAW_CONNECT_TIMEOUT_S,
-        **_remote_websocket_options(),
     ) as bws:
         browser = _RawCdpPage(bws, "")
         created = await browser._send("Target.createTarget", _create_target_params(), timeout=_RAW_CONNECT_TIMEOUT_S)
@@ -1815,7 +1710,6 @@ async def _raw_cdp_page(
                 page_ws,
                 max_size=_RAW_MAX_FRAME_BYTES,
                 open_timeout=_RAW_CONNECT_TIMEOUT_S,
-                **_remote_websocket_options(),
             ) as pws:
                 page = _RawCdpPage(pws, target_id)
                 await page._send("Page.enable", timeout=_RAW_CONNECT_TIMEOUT_S)
@@ -1953,7 +1847,6 @@ async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
             browser_ws,
             max_size=_RAW_MAX_FRAME_BYTES,
             open_timeout=_RAW_CONNECT_TIMEOUT_S,
-            **_remote_websocket_options(),
         ) as bws:
             browser = _RawCdpPage(bws, "")
 
@@ -2023,7 +1916,6 @@ async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
                     page_ws,
                     max_size=_RAW_MAX_FRAME_BYTES,
                     open_timeout=_RAW_CONNECT_TIMEOUT_S,
-                    **_remote_websocket_options(),
                 ) as pws:
                     page = _RawCdpPage(pws, target_id)
                     await page._send("Page.enable", timeout=_RAW_CONNECT_TIMEOUT_S)
