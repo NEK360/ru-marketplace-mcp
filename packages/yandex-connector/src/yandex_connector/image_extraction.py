@@ -17,7 +17,7 @@ from __future__ import annotations
 import html as _html
 import re
 from typing import Any
-from urllib.parse import urlsplit
+import urllib.parse
 
 
 _YANDEX_IMAGE_HOSTS = frozenset({"avatars.mds.yandex.net", "avatars.mdst.yandex.net"})
@@ -41,7 +41,7 @@ def _product_id_from_card_href(value: str) -> str:
     href = _html.unescape(value).strip()
     if not href:
         return ""
-    parsed = urlsplit(href)
+    parsed = urllib.parse.urlsplit(href)
     if parsed.scheme and (parsed.scheme.lower() != "https" or parsed.hostname != "market.yandex.ru"):
         return ""
     if parsed.netloc and parsed.hostname != "market.yandex.ru":
@@ -59,7 +59,7 @@ def _safe_yandex_image_url(value: str) -> str:
     if not candidate or len(candidate) > 2048:
         return ""
     try:
-        parsed = urlsplit(candidate)
+        parsed = urllib.parse.urlsplit(candidate)
         port = parsed.port
     except ValueError:
         return ""
