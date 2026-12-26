@@ -54,7 +54,7 @@ def test_zone_search_recovers_product_image_from_its_card_anchor_when_jsonld_ima
     html = load("search_telefon_zone.html")
     html, removed = re.subn(
         r'("image"\s*:\s*")https://avatars\.mds\.yandex\.net/[^"]*(")',
-        r'\1\2',
+        r"\1\2",
         html,
     )
     assert removed >= 1, "fixture should contain a schema.org image to remove"
@@ -62,10 +62,7 @@ def test_zone_search_recovers_product_image_from_its_card_anchor_when_jsonld_ima
     result = ssr.parse_search(html)
     assert result["status"] == ssr.ParseStatus.OK_ZONE
     item = next(row for row in result["items"] if row["product_id"] == "4315891968")
-    expected = (
-        "https://avatars.mds.yandex.net/get-mpic/16334235/"
-        "2a0000019ef4d84383b977b567ce574dd4ff/orig"
-    )
+    expected = "https://avatars.mds.yandex.net/get-mpic/16334235/2a0000019ef4d84383b977b567ce574dd4ff/orig"
     assert item["image"] == expected
     assert expected in item["images"]
 
