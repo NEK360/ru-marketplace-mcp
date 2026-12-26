@@ -93,11 +93,9 @@ from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_bu
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
 from mcp_core.transport.cdp_status import is_off_screen as _is_off_screen
 from mcp_core.transport.raw_targets import close_target
-from mcp_core.transport.remote_cdp import (
-    PlaywrightBrowserCdpChannel as _PlaywrightBrowserCdpChannel,
-    RemoteBrowserSession,
-    remote_cdp_config as _remote_cdp_config,
-)
+from mcp_core.transport.remote_cdp import PlaywrightBrowserCdpChannel as _PlaywrightBrowserCdpChannel
+from mcp_core.transport.remote_cdp import RemoteBrowserSession
+from mcp_core.transport.remote_cdp import remote_cdp_config as _remote_cdp_config
 
 # websockets ships with the cdp extra; stay importable without it (the raw-CDP
 # fallback raises a clear error instead).
