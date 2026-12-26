@@ -6,16 +6,34 @@ Threat model mitigations:
 3. ``open_page`` http(s) scheme guard (no ``file:///``).
 4. Caller-side host allowlists before navigation and on final URL.
 
-No credentials are stored, read, or transmitted by this module. Binaries,
-profiles, and window stealth resolve per platform (Windows / macOS / Linux).
+Marketplace account credentials and browser profile data are not extracted
+or persisted by this module. In optional remote mode, the Cloudflare API token
+is read from the service environment and sent only as a Bearer header to the
+validated Cloudflare Browser Run endpoint.
 """
 # START_MODULE_CONTRACT
-# PURPOSE: Drive owned tabs in the operator's authenticated Chrome over CDP.
-# SCOPE: Dedicated-profile autostart, loopback fallback port reuse/selection, Playwright/raw fallback, host policy, snapshots and opt-in Ozon OS identity.
-# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,raw_targets; stdlib.
+# PURPOSE: Drive owned tabs over local Chrome or authenticated Cloudflare Browser Run CDP.
+# SCOPE: Local dedicated-profile autostart and loopback fallback; optional authenticated Cloudflare Browser Run WebSocket; shared remote session reuse; Playwright/raw fallback; host policy, snapshots and opt-in Ozon OS identity.
+# DEPENDS: Playwright; optional websockets; mcp_core.errors; mcp_core.transport.cdp_budget,cdp_port,cdp_probe,cdp_status,raw_targets,remote_cdp; stdlib.
 # LINKS: M-CHROME-CDP; M-CDP-PORT; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-PORT-FALLBACK; M-CDP-BUDGET; M-RAW-TARGETS; M-NAV-GUARD; M-BROWSER-HANDOFF; M-TRANSPORT; M-ERRORS; R-CDP-AUTOSTART-NEGATIVE-CACHE; R-CDP-HOST-PAUSE; R-CDP-NAV-TIMEOUT; R-CDP-REDIRECT-GUARD; R-OZON-CHROME-COMPAT; R-NAV-HOSTS.invariant; R-CDP-SIM-S4.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
+# _ws_netloc: Format the CDP websocket host and port, including bracketed IPv6 literals.
+# _chrome_candidates: Resolve platform-specific Chrome, Chromium and Edge executable candidates.
+# _clear_autostart_failure: Clear a remembered negative autostart result after a successful probe.
+# _remember_autostart_failure: Store a bounded, redacted reason when local Chrome autostart fails.
+# _recent_autostart_failure: Return a recent local Chrome autostart failure inside its retry window.
+# _autostart_failure_hint: Format a safe operator hint for a recent autostart failure.
+# _probe_cdp_port: Probe the configured endpoint and classify READY, HELD or UNREACHABLE.
+# _set_active_port: Track a validated loopback CDP port and its fallback ownership.
+# _find_chrome: Return the first usable Chrome executable for the current host platform.
+# _running_as_root: Detect whether the local launcher needs Chrome's container root flags.
+# _scraping_profile_pids: Find only processes holding the dedicated scraping profile.
+# cdp_setup_hint: Explain the operator action required when local CDP is unavailable.
+# _raw_page_count: Count page targets through the raw-CDP discovery endpoint.
+# _browser_ws_url: Resolve the local browser websocket URL without trusting an unrelated listener.
+# _evaluate_expression: Serialize a bounded expression and argument for the raw-CDP evaluator.
+# _handoff_jpeg: Validate and bound a viewport JPEG payload before returning dimensions and bytes.
 # PageLike: Specify the evaluate/url surface shared by both page implementations.
 # _start_chrome_with_cdp: Spawn a dedicated-profile Chrome on loopback, off-screen only when asked.
 # _wait_for_cdp_port: Bounded wait for a spawned Chrome to answer DevTools discovery.
@@ -27,8 +45,8 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 # _hide_chrome_windows: Hide confirmed profile windows unless handoff guards exist.
 # _windows_profile_match_expr: PowerShell regex for our --user-data-dir, quoted or bare, never a sibling.
 # _CdpConnectTimeout: Preserve raw fallback while reporting a transport-down attach timeout.
-# get_browser: Check DevTools readiness and autostart only on a free loopback port.
-# _attach_browser: Attach Playwright, diagnose timeout tab counts and bound detach without shutdown.
+# get_browser: Check DevTools readiness and autostart only on a free loopback port, or reuse remote CDP.
+# _attach_browser: Attach Playwright locally or return the shared remote session.
 # _cdp_http_json: Fetch and parse one CDP HTTP endpoint.
 # _page_target_count: Count HTTP page targets or report an unavailable list.
 # _page_targets: The page targets of a /json/list answer, in Chrome's order.
@@ -42,7 +60,8 @@ profiles, and window stealth resolve per platform (Windows / macOS / Linux).
 # current_page_url: Refresh raw main-frame URL without extracting document content.
 # reveal_owned_page: Best-effort foreground activation of only the owned target.
 # _move_window_on_screen: Un-minimize a window and park it on-screen (shared with browser show).
-# cdp_endpoint_status: Read /json/version and the page count without starting or driving Chrome.
+# _browser_cdp_channel: Yield a browser-level CDP channel using local raw CDP or the shared remote connection.
+# cdp_endpoint_status: Read local /json/version or report remote configuration without claiming reachability.
 # browser_status: Report CDP reachability, Chrome version, page count and window state.
 # show_browser_window: Move the scraping Chrome window on-screen and activate the first or named target.
 # open_tabs: Open pages in new tabs over browser-level CDP; never navigates or closes an existing tab.
@@ -85,10 +104,14 @@ from playwright.async_api import TimeoutError as _PlaywrightTimeoutError
 
 from mcp_core.errors import ConnectorError, ErrorCode, TransportDownError, raise_tool_error
 from mcp_core.redact import redact_error_text
-from mcp_core.transport import cdp_port, nav_guard
+from mcp_core.transport import cdp_port, cdp_status, nav_guard
 from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_budget
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
+from mcp_core.transport.cdp_status import is_off_screen as _is_off_screen
 from mcp_core.transport.raw_targets import close_target
+from mcp_core.transport.remote_cdp import PlaywrightBrowserCdpChannel as _PlaywrightBrowserCdpChannel
+from mcp_core.transport.remote_cdp import RemoteBrowserSession
+from mcp_core.transport.remote_cdp import remote_cdp_config as _remote_cdp_config
 
 # websockets ships with the cdp extra; stay importable without it (the raw-CDP
 # fallback raises a clear error instead).
@@ -126,11 +149,29 @@ def _ws_netloc(host: str | None = None, port: int | None = None) -> str:
     return f"{_url_host(CDP_HOST if host is None else host)}:{CDP_PORT if port is None else port}"
 
 
-CDP_PORT = _port_from_env()
-CDP_HOST = _host_from_env()
-CDP_URL = f"http://{_url_host(CDP_HOST)}:{CDP_PORT}"
-CDP_IS_LOOPBACK = CDP_HOST in _LOOPBACK_HOSTS
+_REMOTE_CDP_WS_ENDPOINT, _REMOTE_CDP_AUTH_TOKEN = _remote_cdp_config()
+_REMOTE_CDP_MODE = _REMOTE_CDP_WS_ENDPOINT is not None
+if _REMOTE_CDP_WS_ENDPOINT is not None:
+    _remote_parts = urlsplit(_REMOTE_CDP_WS_ENDPOINT)
+    CDP_HOST = _remote_parts.hostname or "remote-cdp"
+    CDP_PORT = _remote_parts.port or 443
+    CDP_URL = _REMOTE_CDP_WS_ENDPOINT
+    CDP_IS_LOOPBACK = False
+else:
+    CDP_PORT = _port_from_env()
+    CDP_HOST = _host_from_env()
+    CDP_URL = f"http://{_url_host(CDP_HOST)}:{CDP_PORT}"
+    CDP_IS_LOOPBACK = CDP_HOST in _LOOPBACK_HOSTS
+
 _PORT_STATE_LOCK = threading.Lock()
+
+_REMOTE_CDP_SESSION = (
+    RemoteBrowserSession(_REMOTE_CDP_WS_ENDPOINT, _REMOTE_CDP_AUTH_TOKEN)
+    if _REMOTE_CDP_WS_ENDPOINT is not None and _REMOTE_CDP_AUTH_TOKEN is not None
+    else None
+)
+
+
 _active_fallback_port: int | None = None
 SCRAPING_PROFILE = os.environ.get("CHROME_SCRAPING_PROFILE", str(_default_profile_dir()))
 
@@ -258,6 +299,11 @@ def _set_active_port(port: int, *, fallback: bool, expected_port: int | None = N
 
 
 def _probe_active_cdp(*, timeout_s: float | None = None) -> CdpProbe:
+    # Browser Run exposes an authenticated websocket rather than Chrome's
+    # local HTTP /json/version listener. A READY value here means "configured";
+    # probe_session performs the actual authenticated Playwright handshake.
+    if _REMOTE_CDP_MODE:
+        return CdpProbe(CdpPortState.READY, "remote CDP endpoint configured")
     with _PORT_STATE_LOCK:
         host, current_port, fallback_port = CDP_HOST, CDP_PORT, _active_fallback_port
     probe_cur = _probe_cdp_port if timeout_s is None else (lambda: _probe_cdp_port(timeout_s=timeout_s))
@@ -662,17 +708,25 @@ async def get_browser() -> AsyncIterator[Browser]:
 
 @asynccontextmanager
 async def _attach_browser() -> AsyncIterator[Browser]:
-    """Attach after readiness has been checked, without starting Chrome."""
+    """Attach to local Chrome or reuse the process-wide authenticated remote session."""
+    if _REMOTE_CDP_SESSION is not None:
+        yield await _REMOTE_CDP_SESSION.get_browser()
+        return
+
     async with async_playwright() as p:
         try:
-            browser = await p.chromium.connect_over_cdp(CDP_URL, timeout=10_000)
+            browser = await p.chromium.connect_over_cdp(
+                CDP_URL,
+                timeout=10_000,
+            )
         except _PlaywrightTimeoutError as exc:
             tabs = None
-            try:
-                async with asyncio.timeout(2.0):
-                    tabs = await asyncio.to_thread(_page_target_count, path="/json/list", timeout_s=2.0)
-            except Exception:
-                pass
+            if not _REMOTE_CDP_MODE:
+                try:
+                    async with asyncio.timeout(2.0):
+                        tabs = await asyncio.to_thread(_page_target_count, path="/json/list", timeout_s=2.0)
+                except Exception:
+                    pass
             detail = (
                 f"{tabs} tabs are open in the scraping Chrome"
                 if tabs is not None
@@ -820,13 +874,15 @@ _CDP_HTTP_ERRORS = (OSError, http.client.HTTPException, ValueError)
 
 
 def _cdp_http_json(path: str, *, timeout_s: float = 5.0) -> Any:
-    """GET one CDP HTTP endpoint and parse its JSON body.
+    """GET one local Chrome CDP HTTP endpoint and parse its JSON body.
 
-    Raises one of ``_CDP_HTTP_ERRORS``; the caller decides what an unreachable
-    endpoint means.
+    Browser Run accepts direct authenticated websocket connections and does not
+    expose Chrome's local HTTP discovery routes through this transport.
     """
     import urllib.request
 
+    if _REMOTE_CDP_MODE:
+        raise ValueError("remote CDP uses a direct authenticated websocket; HTTP /json discovery is unavailable")
     with urllib.request.urlopen(f"{CDP_URL}{path}", timeout=timeout_s) as resp:
         return json.loads(resp.read())
 
@@ -855,7 +911,9 @@ def _raw_page_count() -> int:
 
 
 def _browser_ws_url() -> str | None:
-    """The browser websocket URL, rewritten to the host we actually dial."""
+    """Return the direct remote websocket or discover a local Chrome websocket."""
+    if _REMOTE_CDP_MODE:
+        return _REMOTE_CDP_WS_ENDPOINT
     try:
         data = _cdp_http_json("/json/version", timeout_s=3)
     except _CDP_HTTP_ERRORS:
@@ -1205,38 +1263,6 @@ async def current_page_url(page: PageLike) -> str:
 # The Windows stealth launcher parks the window far off-screen (left/top
 # -32000). A window at or beyond this offset is parked, not merely behind
 # another window, and no human can reach it.
-_OFFSCREEN_LIMIT = -10000
-
-# Where `browser show` puts the window, and how small a window may stay: a
-# window too small to work in is resized to a usable one instead.
-_SHOW_LEFT = 80
-_SHOW_TOP = 40
-_SHOW_MIN_WIDTH = 800
-_SHOW_MIN_HEIGHT = 600
-_SHOW_FALLBACK_WIDTH = 1280
-_SHOW_FALLBACK_HEIGHT = 900
-
-
-def _is_off_screen(bounds: Mapping[str, Any]) -> bool:
-    """True when the window sits at the off-screen position the launcher uses."""
-    left = bounds.get("left")
-    top = bounds.get("top")
-    if not isinstance(left, (int, float)) or isinstance(left, bool):
-        left = 0
-    if not isinstance(top, (int, float)) or isinstance(top, bool):
-        top = 0
-    return left <= _OFFSCREEN_LIMIT or top <= _OFFSCREEN_LIMIT
-
-
-def _window_state(bounds: Mapping[str, Any]) -> str:
-    """Name the window state an operator can act on: visible, off-screen, minimized."""
-    if bounds.get("windowState") == "minimized":
-        return "minimized"
-    if _is_off_screen(bounds):
-        return "off-screen"
-    return "visible"
-
-
 async def _move_window_on_screen(
     send: Callable[[str, dict[str, Any] | None], Awaitable[Any]],
     window_id: int,
@@ -1295,13 +1321,18 @@ async def reveal_owned_page(page: PageLike) -> bool:
 
 
 @asynccontextmanager
-async def _browser_cdp_channel() -> AsyncIterator[_RawCdpPage]:
+async def _browser_cdp_channel() -> AsyncIterator[_RawCdpPage | _PlaywrightBrowserCdpChannel]:
     """A browser-level CDP channel: commands that need no owned page.
 
     The same raw-CDP machinery the tab fallback uses, pointed at the browser's
     own websocket. No target is created, no tab is opened and no page is
     navigated: only browser-level commands are sent over it.
     """
+    if _REMOTE_CDP_SESSION is not None:
+        async with _REMOTE_CDP_SESSION.browser_cdp_channel() as channel:
+            yield channel
+        return
+
     if _websockets is None:
         raise RuntimeError("the browser-level CDP commands need the 'websockets' package (cdp extra)")
     browser_ws = _browser_ws_url()
@@ -1311,173 +1342,26 @@ async def _browser_cdp_channel() -> AsyncIterator[_RawCdpPage]:
     if not browser_ws:
         raise RuntimeError(f"CDP endpoint on {CDP_HOST}:{CDP_PORT} returned no websocket URL")
     async with _websockets.connect(
-        browser_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S
+        browser_ws,
+        max_size=_RAW_MAX_FRAME_BYTES,
+        open_timeout=_RAW_CONNECT_TIMEOUT_S,
     ) as bws:
         yield _RawCdpPage(bws, "")
 
 
-def _cdp_unavailable_reason(probe: CdpProbe) -> str:
-    if probe.state is CdpPortState.HELD:
-        return held_port_advice(CDP_HOST, CDP_PORT)
-    return f"nothing answers on {CDP_HOST}:{CDP_PORT} ({probe.failure})"
-
-
 def cdp_endpoint_status(*, timeout_s: float = 2.0) -> dict[str, Any]:
-    """Read CDP version and tab count over HTTP, without attaching or autostarting."""
-    probe = _probe_active_cdp(timeout_s=timeout_s)
-    report: dict[str, Any] = {
-        "reachable": False,
-        "host": CDP_HOST,
-        "port": CDP_PORT,
-        "version": None,
-        "page_targets": None,
-        "reason": None,
-    }
-    if probe.state is not CdpPortState.READY:
-        report["reason"] = _cdp_unavailable_reason(probe)
-        return report
-    report.update(reachable=True, version=probe.version)
-    report["page_targets"] = _page_target_count(path="/json/list", timeout_s=timeout_s)
-    if report["page_targets"] is None:
-        report["reason"] = "the target list could not be read; the version above is live"
-    return report
+    """Read local CDP status or report remote endpoint configuration."""
+    return cdp_status.cdp_endpoint_status(sys.modules[__name__], timeout_s=timeout_s)
 
 
 async def browser_status() -> dict[str, Any]:
-    """Report CDP reachability, browser version, target count and window state."""
-    probe = await asyncio.to_thread(_probe_active_cdp, timeout_s=3.0)
-    report: dict[str, Any] = {
-        "reachable": False,
-        "host": CDP_HOST,
-        "port": CDP_PORT,
-        "version": None,
-        "page_targets": 0,
-        "window": "unknown",
-        "reason": None,
-    }
-    if probe.state is not CdpPortState.READY:
-        report.update(reason=_cdp_unavailable_reason(probe), port_conflict=probe.state is CdpPortState.HELD)
-        return report
-    report.update(reachable=True, version=probe.version)
-
-    try:
-        targets = _cdp_http_json("/json/list", timeout_s=3.0)
-    except _CDP_HTTP_ERRORS as exc:
-        # The endpoint answered, so the browser is up; only the tab list is
-        # missing, and that must not hide the version we already have.
-        report["page_targets"] = None
-        report["reason"] = f"the target list could not be read ({type(exc).__name__})"
-        return report
-    pages = _page_targets(targets)
-    report["page_targets"] = len(pages)
-    if not pages:
-        report["window"] = "no page target"
-        return report
-
-    try:
-        async with _browser_cdp_channel() as channel:
-            info = await channel._send("Browser.getWindowForTarget", {"targetId": pages[0].get("id")})
-    except Exception as exc:
-        # The facts above stand; only the window state is missing, and the
-        # reason says so instead of pretending the window is fine.
-        report["window"] = "unknown"
-        report["reason"] = redact_error_text(
-            f"the window state could not be read ({type(exc).__name__}: {str(exc)[:80]})"
-        )
-        return report
-    bounds = info.get("bounds", {}) if isinstance(info, dict) else {}
-    report["window"] = _window_state(bounds)
-    report["bounds"] = bounds
-    return report
-
-
-def _show_bounds(bounds: Mapping[str, Any]) -> dict[str, int]:
-    """The on-screen bounds for ``browser show``.
-
-    A window that is already big enough keeps its size; a smaller one is
-    resized to a size a human can log in with.
-    """
-    width = bounds.get("width")
-    height = bounds.get("height")
-    if (
-        isinstance(width, int)
-        and not isinstance(width, bool)
-        and isinstance(height, int)
-        and not isinstance(height, bool)
-        and width >= _SHOW_MIN_WIDTH
-        and height >= _SHOW_MIN_HEIGHT
-    ):
-        return {"left": _SHOW_LEFT, "top": _SHOW_TOP, "width": width, "height": height}
-    return {
-        "left": _SHOW_LEFT,
-        "top": _SHOW_TOP,
-        "width": _SHOW_FALLBACK_WIDTH,
-        "height": _SHOW_FALLBACK_HEIGHT,
-    }
+    """Report local Chrome state or verify an authenticated remote Browser Run session."""
+    return await cdp_status.browser_status(sys.modules[__name__])
 
 
 async def show_browser_window(target_id: str | None = None) -> dict[str, Any]:
-    """Bring the scraping Chrome window on-screen and activate a page target.
-
-    Without ``target_id`` the first page target is shown; ``unblock`` passes
-    the target of the tab it just opened so the human lands on that page.
-    The window is un-minimized, moved on-screen (keeping its size when it is
-    big enough to work in) and the target activated. No page is opened and no
-    website is requested: only browser-level CDP commands are sent.
-    """
-    probe = await asyncio.to_thread(_probe_active_cdp, timeout_s=3.0)
-    if probe.state is not CdpPortState.READY:
-        held = probe.state is CdpPortState.HELD
-        return {"ok": False, "reachable": False, "port_conflict": held, "reason": _cdp_unavailable_reason(probe)}
-    if target_id is None:
-        try:
-            targets = _cdp_http_json("/json/list", timeout_s=3.0)
-        except _CDP_HTTP_ERRORS as exc:
-            return {
-                "ok": False,
-                "reachable": True,
-                "reason": f"the target list could not be read ({type(exc).__name__})",
-            }
-        pages = _page_targets(targets)
-        if not pages:
-            return {
-                "ok": False,
-                "reachable": True,
-                "reason": "the scraping Chrome has no page target to show",
-            }
-        target_id = pages[0].get("id")
-
-    try:
-        async with _browser_cdp_channel() as channel:
-            info = await channel._send("Browser.getWindowForTarget", {"targetId": target_id})
-            window_id = info["windowId"]
-            bounds = info.get("bounds", {}) if isinstance(info, dict) else {}
-            on_screen = _show_bounds(bounds)
-            # Windows does not let a background process raise a window that is
-            # already open behind others: moving and activating it leaves it
-            # hidden. Restoring a minimized window does bring it up (seen live
-            # on 2026-10-30), so an open window is minimized first.
-            if bounds.get("windowState") != "minimized":
-                await channel._send(
-                    "Browser.setWindowBounds", {"windowId": window_id, "bounds": {"windowState": "minimized"}}
-                )
-            await _move_window_on_screen(channel._send, window_id, bounds, on_screen, force=True)
-            await channel._send("Target.activateTarget", {"targetId": target_id})
-    except Exception as exc:
-        # The browser answered but the window could not be moved: say why
-        # instead of failing with a traceback in front of the operator.
-        return {
-            "ok": False,
-            "reachable": True,
-            "reason": redact_error_text(f"the window could not be moved ({type(exc).__name__}: {str(exc)[:80]})"),
-        }
-    return {
-        "ok": True,
-        "reachable": True,
-        "target_id": target_id,
-        "window_id": window_id,
-        "bounds": on_screen,
-    }
+    """Bring a local scraping Chrome target on-screen without opening a website."""
+    return await cdp_status.show_browser_window(sys.modules[__name__], target_id)
 
 
 async def open_tabs(urls: list[str]) -> dict[str, Any]:
@@ -1593,7 +1477,9 @@ async def _raw_cdp_page(
         raise RuntimeError(f"CDP endpoint on {CDP_HOST}:{CDP_PORT} returned no websocket URL")
 
     async with _websockets.connect(
-        browser_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S
+        browser_ws,
+        max_size=_RAW_MAX_FRAME_BYTES,
+        open_timeout=_RAW_CONNECT_TIMEOUT_S,
     ) as bws:
         browser = _RawCdpPage(bws, "")
         created = await browser._send("Target.createTarget", _create_target_params(), timeout=_RAW_CONNECT_TIMEOUT_S)
@@ -1622,7 +1508,9 @@ async def _raw_cdp_page(
             page_ws = urlunsplit(parts._replace(netloc=_ws_netloc()))
 
             async with _websockets.connect(
-                page_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S
+                page_ws,
+                max_size=_RAW_MAX_FRAME_BYTES,
+                open_timeout=_RAW_CONNECT_TIMEOUT_S,
             ) as pws:
                 page = _RawCdpPage(pws, target_id)
                 await page._send("Page.enable", timeout=_RAW_CONNECT_TIMEOUT_S)
@@ -1741,6 +1629,10 @@ async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
       arrives after a failed or cancelled open.
     The caller validates the item URL's shape before calling.
     """
+    if _REMOTE_CDP_MODE:
+        raise TransportDownError(
+            "this source requires the owned raw-CDP popup flow, which is not supported by remote Browser Run mode"
+        )
     if not isinstance(opener, _RawCdpPage) or not opener._target_id:
         raise TypeError("open_owned_popup needs an owned raw-CDP page")
     _check_final_host(url, allowed_hosts)
@@ -1753,7 +1645,9 @@ async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
     owned: set[str] = set()
     try:
         async with _websockets.connect(
-            browser_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S
+            browser_ws,
+            max_size=_RAW_MAX_FRAME_BYTES,
+            open_timeout=_RAW_CONNECT_TIMEOUT_S,
         ) as bws:
             browser = _RawCdpPage(bws, "")
 
@@ -1820,7 +1714,9 @@ async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
                     urlsplit(browser_ws)._replace(path=f"/devtools/page/{target_id}", query="", fragment="")
                 )
                 async with _websockets.connect(
-                    page_ws, max_size=_RAW_MAX_FRAME_BYTES, open_timeout=_RAW_CONNECT_TIMEOUT_S
+                    page_ws,
+                    max_size=_RAW_MAX_FRAME_BYTES,
+                    open_timeout=_RAW_CONNECT_TIMEOUT_S,
                 ) as pws:
                     page = _RawCdpPage(pws, target_id)
                     await page._send("Page.enable", timeout=_RAW_CONNECT_TIMEOUT_S)
@@ -2214,6 +2110,11 @@ async def open_page(
         try:
             page = await stack.enter_async_context(_playwright_page(url, wait_ms, **page_options))
         except _CdpConnectTimeout as attach_exc:
+            if _REMOTE_CDP_MODE:
+                raise TransportDownError(
+                    "authenticated remote CDP attach timed out; the remote provider does not expose "
+                    "the local Chrome raw-HTTP fallback routes"
+                ) from attach_exc
             try:
                 page = await stack.enter_async_context(_raw_cdp_page(url, wait_ms, **page_options))
             except (NavBlocked, NavigationPolicyError):

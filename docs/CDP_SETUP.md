@@ -205,6 +205,8 @@ payload shape and the connector needs updating.
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `CHROME_CDP_WS_ENDPOINT` | unset | Optional direct remote `wss://` CDP endpoint (experimental Cloudflare Browser Run mode); when set, local Chrome autostart is disabled |
+| `CHROME_CDP_AUTH_TOKEN` | unset | Bearer token sent only in the WebSocket Authorization header for the remote endpoint; required when `CHROME_CDP_WS_ENDPOINT` is set |
 | `CHROME_CDP_PORT` | `9222` | Debugging port (`auto` explicitly enables free-port fallback) |
 | `CHROME_CDP_PORT_FALLBACK` | `1` | When `9222` is held by another program on loopback and `CHROME_CDP_PORT` is not pinned to a specific number, automatically reuse a verified ready port from `SCRAPING_PROFILE/.cdp-port.json` or launch on a free loopback port (never attaches to an unrelated Chrome profile); set `0` to disable |
 | `CHROME_CDP_PORT_RANGE` | `9223..9232` | Candidate loopback fallback port range (falls back to an OS ephemeral port if all candidates are busy) |
@@ -236,6 +238,54 @@ extraction and teardown have separate bounds. `compare_prices` still applies
 AliExpress selfchecks keep their 90-second outer limit. A larger navigation setting
 does not override those ceilings. If a normal page needs more time, increase the
 appropriate budgets rather than blocking the site's anti-bot resources.
+
+### Cloudflare Browser Run (experimental, free quota)
+
+The MCP transport can optionally connect to a remote authenticated CDP endpoint.
+This is intended for short tests on Cloudflare Browser Run; it does not start a
+local Chrome process and does not use a public unauthenticated CDP listener.
+
+Create a Cloudflare API token with **Browser Run - Edit** permission and keep the
+token in the MCP server's secret environment. Configure:
+
+```bash
+CHROME_CDP_WS_ENDPOINT="wss://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/browser-run/devtools/browser"
+CHROME_CDP_AUTH_TOKEN="<CLOUDFLARE_API_TOKEN>"
+```
+
+Set both variables on the BUYWISE API service and restart/redeploy it. The API
+token is sent only in the WebSocket Authorization header; do not put it in the
+endpoint URL, commit it, or send it in chat. The endpoint must be a credential-free
+`wss://` URL.
+
+Verify the actual authenticated handshake with the upstream `probe_session`
+diagnostic. The synchronous local `/json/version` status helper cannot verify a
+remote Browser Run endpoint. Local Chrome remains the default when
+`CHROME_CDP_WS_ENDPOINT` is unset.
+
+**Free-tier limits are severe and can change:** Cloudflare currently includes
+10 browser minutes per day, up to 3 concurrent browser sessions, one new session
+every 20 seconds, and a 60-second browser timeout. This is a demo/test option,
+not a dependable production transport for broad parallel comparison. A large
+BUYWISE search can consume the daily allowance quickly, and requests may fail
+when the daily allowance or session limits are reached.
+
+This remote mode uses one shared Playwright connection per API process:
+marketplace calls reuse the same browser session and create separate tabs rather
+than acquiring a new Browser Run session for every source. Browser-level tab
+commands also reuse that connection. This avoids hitting the free tier's
+session-creation rate limit during parallel searches. The session uses
+Cloudflare's default 60-second inactivity timeout unless the endpoint query is
+changed; Cloudflare can still expire it or enforce its daily runtime quota.
+
+If Playwright cannot attach, the local Chrome raw-HTTP fallback is intentionally
+not attempted, because Browser Run does not expose Chrome's local `/json`
+discovery endpoints through this direct WebSocket interface. The specialized
+owned-popup raw-CDP flow (currently required by AliExpress item opening) is not
+supported in this experimental remote mode. Other raw popup-dependent source
+paths may therefore remain unavailable. A CAPTCHA or site challenge is still a
+site-side result; this integration does not solve or bypass it. Remote headless
+sessions also cannot be manually shown with the local `browser show` command.
 
 ### Optional Ozon compatibility on Linux
 
