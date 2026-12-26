@@ -49,7 +49,6 @@ def card_no_rating() -> str:
 # ------------------------------------------------------------------ search ----
 
 
-
 def test_zone_search_recovers_product_image_from_its_card_anchor_when_jsonld_image_is_missing():
     html = load("search_telefon_zone.html")
     html, removed = re.subn(
@@ -102,6 +101,7 @@ def test_product_image_extractor_rejects_non_yandex_cdn_and_credentials():
     )
 
     assert ssr._search_images_by_product_id(html) == {}
+
 
 def test_search_extracts_products_and_result_metadata(search_washer):
     result = ssr.parse_search(search_washer)
