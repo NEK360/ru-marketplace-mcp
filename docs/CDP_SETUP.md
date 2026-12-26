@@ -237,6 +237,45 @@ AliExpress selfchecks keep their 90-second outer limit. A larger navigation sett
 does not override those ceilings. If a normal page needs more time, increase the
 appropriate budgets rather than blocking the site's anti-bot resources.
 
+
+### Cloudflare Browser Run (experimental, free quota)
+
+The MCP transport can optionally connect to a remote authenticated CDP endpoint.
+This is intended for short tests on Cloudflare Browser Run; it does not start a
+local Chrome process and does not use a public unauthenticated CDP listener.
+
+Create a Cloudflare API token with **Browser Run - Edit** permission and keep the
+token in the MCP server's secret environment. Configure:
+
+```bash
+CHROME_CDP_WS_ENDPOINT="wss://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/browser-run/devtools/browser?keep_alive=600000"
+CHROME_CDP_AUTH_TOKEN="<CLOUDFLARE_API_TOKEN>"
+```
+
+Set both variables on the BUYWISE API service and restart/redeploy it. The API
+token is sent only in the WebSocket Authorization header; do not put it in the
+endpoint URL, commit it, or send it in chat. The endpoint must be a credential-free
+`wss://` URL.
+
+Verify the actual authenticated handshake with the upstream `probe_session`
+diagnostic. The synchronous local `/json/version` status helper cannot verify a
+remote Browser Run endpoint. Local Chrome remains the default when
+`CHROME_CDP_WS_ENDPOINT` is unset.
+
+**Free-tier limits are severe and can change:** Cloudflare currently includes
+10 browser minutes per day, up to 3 concurrent browser sessions, one new session
+every 20 seconds, and a 60-second browser timeout. This is a demo/test option,
+not a dependable production transport for broad parallel comparison. A large
+BUYWISE search can consume the daily allowance quickly, and requests may fail
+when the daily allowance or session limits are reached.
+
+This remote mode uses Playwright's authenticated CDP connection. If Playwright
+cannot attach, the local Chrome raw-HTTP fallback is intentionally not attempted,
+because Browser Run does not expose Chrome's local `/json` discovery endpoints
+through this direct WebSocket interface. A CAPTCHA or site challenge is still a
+site-side result; this integration does not solve or bypass it. Remote headless
+sessions also cannot be manually shown with the local `browser show` command.
+
 ### Optional Ozon compatibility on Linux
 
 In a November 2026 Linux-server check, Ozon returned HTTP 403 with a suggestion to
