@@ -185,10 +185,24 @@ async def _ensure_anon_cookie(client: httpx.AsyncClient, *, force_refresh: bool 
     async with _cookie_lock:
         if _anon_cookie and not force_refresh:
             return _anon_cookie
-        status, _raw, _enc, _loc = await _get_bytes_with_retries(client, f"{SITE_BASE}/include/footer2.php")
+        status, _raw, _enc, location = await _get_bytes_with_retries(client, f"{SITE_BASE}/include/footer2.php")
         if status == 429:
             raise_tool_error(RateLimitedError("nix"))
-        if status != 200:
+        if status == 302:
+            # NIX may issue its anonymous session cookie on the bootstrap
+            # redirect itself. Do not follow the redirect: accept it only when
+            # its target stays on the known storefront host and the cookie is
+            # actually present in httpx's jar.
+            target = urllib.parse.urljoin(f"{SITE_BASE}/", location.strip()) if location else ""
+            if not target or not url_on_hosts(target, parser.ALLOWED_HOSTS):
+                raise_tool_error(
+                    TransportDownError(
+                        "nix_search: cookie bootstrap returned an off-host or missing HTTP 302 target",
+                        provider="nix",
+                        status_code=status,
+                    )
+                )
+        elif status != 200:
             raise_tool_error(
                 TransportDownError(f"nix_search: cookie bootstrap HTTP {status}", provider="nix", status_code=status)
             )
