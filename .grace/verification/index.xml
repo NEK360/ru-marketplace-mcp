@@ -1970,6 +1970,8 @@
     <test file="packages/metro-connector/tests/test_server.py" name="test_card_rejects_fetch_only_and_foreign_urls_before_transport" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_extract_offers_url_validates_host_scheme_path_and_good_id" requirements="R-NAV-HOSTS" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_hostile_or_mismatched_offers_data_url_with_zero_extra_requests" requirements="R-NAV-HOSTS" title="Invalid, off-host, wrong-path, or wrong-good_id #goods_offers URLs never trigger an HTTP call." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_cookie_bootstrap_accepts_same_host_302_when_session_cookie_is_issued" requirements="R-NAV-HOSTS" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_cookie_bootstrap_rejects_unsafe_or_cookie_less_302" requirements="R-NAV-HOSTS" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_extract_product_id_accepts_valid_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_extract_product_id_rejects_foreign_and_malformed_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_card_rejects_foreign_and_fetch_only_hosts_before_transport" requirements="R-NAV-HOSTS.invariant" />
@@ -1998,6 +2000,8 @@
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_conflicting_product_evidence_before_cache_and_recovers" requirements="R-NIX-CONNECTOR.isolation" title="A conflicting HTTP 200 cannot become a healthy cache entry for the requested ID." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_hostile_or_mismatched_offers_data_url_with_zero_extra_requests" requirements="R-NIX-CONNECTOR.isolation" title="Invalid, off-host, wrong-path, or wrong-good_id #goods_offers URLs never trigger an HTTP call." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_transient_live_offers_failure_warns_and_skips_cache" requirements="R-NIX-CONNECTOR.prices" title="Transient view=offers failure keeps static prices with an explicit warning and skips cache." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_cookie_bootstrap_accepts_same_host_302_when_session_cookie_is_issued" requirements="R-NIX-CONNECTOR.isolation" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_cookie_bootstrap_rejects_unsafe_or_cookie_less_302" requirements="R-NIX-CONNECTOR.isolation" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_first_429_reports_active_cooldown" requirements="R-NIX-CONNECTOR.retry-hint" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_search_returns_parsed_items_from_real_fixture" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.isolation" />
   </requirement>
