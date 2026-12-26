@@ -215,6 +215,7 @@ async def _post_json_with_retries(
         return last_result
     raise last_exc if last_exc else RuntimeError("POST request failed without an exception")
 
+
 def _raise_transport_exception(exc: Exception, label: str) -> None:
     detail = _redact(str(exc)).strip() or "(no message)"
     if isinstance(exc, httpx.TimeoutException):
