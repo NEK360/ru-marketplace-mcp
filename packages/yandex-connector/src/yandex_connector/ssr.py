@@ -786,8 +786,7 @@ def parse_search(html: str) -> dict[str, Any]:
     the offer a card for the same product id defaults to: one id covers a
     product family, and Yandex may show one member in search (REDMOND KM243,
     sku 4668084807) while the card defaults to another (KM245). Rows are
-    SERP-faithful; reconcile them with cards by ``sku_id``, not by product
-    URL.
+    SERP-faithful; reconcile them with cards by ``sku_id``, not by product URL.
     """
     if looks_like_captcha(html):
         return {"status": ParseStatus.CAPTCHA, "items": [], "total": None}
