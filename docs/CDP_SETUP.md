@@ -270,12 +270,19 @@ not a dependable production transport for broad parallel comparison. A large
 BUYWISE search can consume the daily allowance quickly, and requests may fail
 when the daily allowance or session limits are reached.
 
-This remote mode uses Playwright's authenticated CDP connection. If Playwright
-cannot attach, the local Chrome raw-HTTP fallback is intentionally not attempted,
-because Browser Run does not expose Chrome's local `/json` discovery endpoints
-through this direct WebSocket interface. A CAPTCHA or site challenge is still a
-site-side result; this integration does not solve or bypass it. Remote headless
-sessions also cannot be manually shown with the local `browser show` command.
+This remote mode uses one shared Playwright connection per API process:
+marketplace calls reuse the same browser session and create separate tabs rather
+than acquiring a new Browser Run session for every source. This avoids hitting
+the free tier's session-creation rate limit during parallel searches. The
+session is kept alive for up to ten minutes of inactivity by the example URL;
+Cloudflare can still expire it or enforce its daily runtime quota.
+
+If Playwright cannot attach, the local Chrome raw-HTTP fallback is intentionally
+not attempted, because Browser Run does not expose Chrome's local `/json`
+discovery endpoints through this direct WebSocket interface. A CAPTCHA or site
+challenge is still a site-side result; this integration does not solve or bypass
+it. Remote headless sessions also cannot be manually shown with the local
+`browser show` command.
 
 ### Optional Ozon compatibility on Linux
 
