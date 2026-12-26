@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from domlenta_connector import parser, server
 from fastmcp.exceptions import ToolError
@@ -117,6 +118,59 @@ def test_kopeck_conversion_diy_units_and_oos_clearing() -> None:
     assert eq_club["club_price_rub"] is None
     hi_club = parser.parse_offer_row({**in_stock_row, "price": 100000, "club_price": 120000})
     assert hi_club["club_price_rub"] is None
+
+
+@pytest.mark.req("R-DOMLENTA-CONNECTOR.search")
+async def test_post_follows_one_same_host_canonical_redirect_preserving_body() -> None:
+    calls: list[httpx.Request] = []
+    payload = {"filter": {"query": "кроссовки"}}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if len(calls) == 1:
+            return httpx.Response(301, headers={"location": "/api/v1/catalog/offers:search"}, request=request)
+        return httpx.Response(200, json={"data": [], "meta": {"pagination": {"total": 0}}}, request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler), headers=server.HEADERS) as client:
+        status, body, retry_after = await server._post_json_with_retries(
+            client, server.OFFERS_SEARCH_URL, payload=payload, max_bytes=100_000, retries=0, backoff_s=0
+        )
+
+    assert status == 200
+    assert json.loads(body)["meta"]["pagination"]["total"] == 0
+    assert retry_after is None
+    assert len(calls) == 2
+    assert all(request.method == "POST" for request in calls)
+    assert all(json.loads(request.content) == payload for request in calls)
+    assert calls[1].url.host == server.FETCH_HOST
+    assert calls[1].url.path.rstrip("/") == calls[0].url.path.rstrip("/")
+
+
+@pytest.mark.req("R-NAV-HOSTS.invariant", "R-DOMLENTA-CONNECTOR.search")
+async def test_post_refuses_off_host_redirect_without_following() -> None:
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(
+            301, headers={"location": "https://attacker.example/api/v1/catalog/offers:search"}, request=request
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler), headers=server.HEADERS) as client:
+        status, body, retry_after = await server._post_json_with_retries(
+            client,
+            server.OFFERS_SEARCH_URL,
+            payload={"filter": {"query": "кроссовки"}},
+            max_bytes=100_000,
+            retries=0,
+            backoff_s=0,
+        )
+
+    assert status == 301
+    assert retry_after is None
+    assert len(calls) == 1
+    with pytest.raises(ToolError, match="transport_down"):
+        server._classify_and_decode(status, body, retry_after, "domlenta_test")
 
 
 @pytest.mark.req("R-DOMLENTA-CONNECTOR.search")

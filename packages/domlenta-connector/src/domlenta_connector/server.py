@@ -34,6 +34,7 @@ import datetime
 import json
 import logging
 import os
+import urllib.parse
 import uuid
 from typing import Annotated, Any, Literal
 
@@ -131,6 +132,29 @@ def _proxy() -> str | None:
 
 
 # START_BLOCK_TRANSPORT
+def _same_host_canonical_redirect(current_url: str, location: str | None) -> str | None:
+    """Accept only a same-host HTTPS redirect that changes the API path's trailing slash."""
+    if not location:
+        return None
+    try:
+        source = urllib.parse.urlsplit(current_url)
+        target = urllib.parse.urlsplit(urllib.parse.urljoin(current_url, location.strip()))
+        if (
+            target.scheme != "https"
+            or target.hostname != FETCH_HOST
+            or target.username is not None
+            or target.password is not None
+            or target.port not in (None, 443)
+            or target.path.rstrip("/") != source.path.rstrip("/")
+            or target.query != source.query
+            or target.fragment
+        ):
+            return None
+        return urllib.parse.urlunsplit(target)
+    except ValueError:
+        return None
+
+
 async def _post_json_with_retries(
     client: httpx.AsyncClient,
     url: str,
@@ -140,7 +164,7 @@ async def _post_json_with_retries(
     retries: int,
     backoff_s: float,
 ) -> tuple[int, str, float | None]:
-    """POST read-only catalog JSON with host_cooldowns fast-fail, pacing, byte cap, and no 429 retry."""
+    """POST catalog JSON with bounded retries and one strictly same-host canonical-slash redirect."""
     active = host_cooldowns().active(FETCH_HOST)
     if active is not None:
         raise_tool_error(RateLimitedError("domlenta", retry_after_s=active.remaining_s))
@@ -148,22 +172,34 @@ async def _post_json_with_retries(
     attempt = 0
     last_exc: Exception | None = None
     last_result: tuple[int, str, float | None] | None = None
+    request_url = url
+    followed_redirect = False
     while attempt <= retries:
         await _pacer.wait(min_gap=_min_gap)
         try:
-            request = client.build_request("POST", url, json=payload)
+            request = client.build_request("POST", request_url, json=payload)
             response = await client.send(request, stream=True)
             try:
-                limit = min(max_bytes, 64_000) if response.status_code >= 400 else max_bytes
+                status = response.status_code
+                if status in (301, 302, 307, 308) and not followed_redirect:
+                    safe_target = _same_host_canonical_redirect(request_url, response.headers.get("location"))
+                    if safe_target is not None:
+                        # Preserve POST + JSON body deliberately; only the
+                        # exact same API path with/without its trailing slash
+                        # is eligible, and never a different host or endpoint.
+                        request_url = safe_target
+                        followed_redirect = True
+                        continue
+                limit = min(max_bytes, 64_000) if status >= 400 else max_bytes
                 text = await read_capped_text(response, limit)
                 retry_after = parse_retry_after(response.headers.get("retry-after"))
-                result = (response.status_code, text, retry_after)
+                result = (status, text, retry_after)
             finally:
                 await response.aclose()
 
-            if response.status_code == 429:
+            if status == 429:
                 return result
-            if response.status_code in RETRYABLE_STATUSES and attempt < retries:
+            if status in RETRYABLE_STATUSES and attempt < retries:
                 last_result = result
                 await asyncio.sleep(backoff_s * (2**attempt))
                 attempt += 1

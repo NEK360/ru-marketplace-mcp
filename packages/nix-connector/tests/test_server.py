@@ -87,6 +87,50 @@ def stub_get_bytes(
     return calls
 
 
+@pytest.mark.req("R-NIX-CONNECTOR.isolation", "R-NAV-HOSTS")
+async def test_cookie_bootstrap_accepts_same_host_302_when_session_cookie_is_issued(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    async def redirect_with_cookie(client: Any, url: str, **kwargs: Any) -> tuple[int, bytes, str, str]:
+        calls.append(url)
+        client.cookies.set("PHPSESSID", "fixture-session", domain="www.nix.ru", path="/")
+        return 302, b"", "utf-8", "/price/index.html"
+
+    monkeypatch.setattr(server, "_get_bytes_with_retries", redirect_with_cookie)
+    async with httpx.AsyncClient() as client:
+        cookie = await server._ensure_anon_cookie(client)
+
+    assert cookie == "fixture-session"
+    assert calls == [f"{server.SITE_BASE}/include/footer2.php"]
+
+
+@pytest.mark.req("R-NIX-CONNECTOR.isolation", "R-NAV-HOSTS")
+@pytest.mark.parametrize(
+    ("location", "issue_cookie"),
+    [
+        ("https://attacker.example/collect", True),
+        ("", True),
+        ("/price/index.html", False),
+    ],
+)
+async def test_cookie_bootstrap_rejects_unsafe_or_cookie_less_302(
+    monkeypatch: pytest.MonkeyPatch,
+    location: str,
+    issue_cookie: bool,
+) -> None:
+    async def unsafe_redirect(client: Any, url: str, **kwargs: Any) -> tuple[int, bytes, str, str]:
+        if issue_cookie:
+            client.cookies.set("PHPSESSID", "fixture-session", domain="www.nix.ru", path="/")
+        return 302, b"", "utf-8", location
+
+    monkeypatch.setattr(server, "_get_bytes_with_retries", unsafe_redirect)
+    async with httpx.AsyncClient() as client:
+        with pytest.raises(ToolError):
+            await server._ensure_anon_cookie(client)
+
+
 # ----------------------------------------------------------- contract/meta ----
 
 

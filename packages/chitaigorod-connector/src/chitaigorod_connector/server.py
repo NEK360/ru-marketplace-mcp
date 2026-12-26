@@ -33,7 +33,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _jwt_expiry: Read-only base64 decode of anonymous guest JWT exp claim for proactive refresh.
-# _bootstrap_guest_token: Issue HEAD https://www.chitai-gorod.ru/ to obtain anonymous access-token cookie.
+# _bootstrap_guest_token: Obtain anonymous access-token cookie using HEAD with a safe GET fallback.
 # _ensure_guest_token: Return cached anonymous guest token or refresh under lock.
 # _get_api_json: Paced, HostCooldowns-aware GET via http_tier.get_text_with_retries with 1x 401 token refresh.
 # _to_product/_search_warnings/_card_warnings: Model adaptation and validation warning computation.
@@ -183,13 +183,13 @@ def _jwt_expiry(bearer_token: str) -> float:
 
 
 # START_CONTRACT: _bootstrap_guest_token
-# PURPOSE: Obtain an anonymous guest Bearer token from HEAD https://www.chitai-gorod.ru/ Set-Cookie.
+# PURPOSE: Obtain an anonymous guest Bearer token from the public storefront Set-Cookie.
 # INPUTS: None (uses connector settings, limiter, and proxy).
 # OUTPUTS: Formatted 'Bearer <jwt>' header string; raises typed ToolError on network/429/missing-cookie faults.
-# SIDE_EFFECTS: Sends one 0-byte HEAD request to www.chitai-gorod.ru.
+# SIDE_EFFECTS: Sends a HEAD request and, when it supplies no guest cookie, one streaming GET to the same fixed storefront URL.
 # END_CONTRACT: _bootstrap_guest_token
 async def _bootstrap_guest_token() -> str:
-    """Fetch an anonymous guest ``access-token`` cookie via ``HEAD https://www.chitai-gorod.ru/``."""
+    """Fetch the anonymous access-token cookie; use GET when the storefront refuses HEAD."""
     active_cd = host_cooldowns().active("www.chitai-gorod.ru")
     if active_cd is not None:
         raise_tool_error(RateLimitedError("chitaigorod", retry_after_s=active_cd.remaining_s))
@@ -206,17 +206,42 @@ async def _bootstrap_guest_token() -> str:
             _raise_transport_exception(exc, "chitaigorod_token")
             raise AssertionError("unreachable") from exc  # pragma: no cover
 
+        raw_cookie = urllib.parse.unquote(
+            response.cookies.get("access-token") or client.cookies.get("access-token") or ""
+        ).strip()
+
+        # This is still an ordinary anonymous storefront read. Do not solve
+        # CAPTCHA/WAF pages or add browser impersonation when HEAD is refused.
+        if not raw_cookie and response.status_code != 429:
+            await _limiter.wait()
+            try:
+                request = client.build_request("GET", TOKEN_BOOTSTRAP_URL)
+                fallback = await client.send(request, stream=True)
+            except httpx.TimeoutException as exc:
+                _raise_transport_exception(exc, "chitaigorod_token_get")
+                raise AssertionError("unreachable") from exc  # pragma: no cover
+            except httpx.TransportError as exc:
+                _raise_transport_exception(exc, "chitaigorod_token_get")
+                raise AssertionError("unreachable") from exc  # pragma: no cover
+            try:
+                response = fallback
+                raw_cookie = urllib.parse.unquote(
+                    fallback.cookies.get("access-token") or client.cookies.get("access-token") or ""
+                ).strip()
+            finally:
+                # The token is in Set-Cookie headers; do not download the full HTML page.
+                await fallback.aclose()
+
     if response.status_code == 429:
         parsed_delay = parse_retry_after(response.headers.get("retry-after"))
         delay = parsed_delay if (parsed_delay is not None and parsed_delay > 0) else 60.0
         host_cooldowns().record("www.chitai-gorod.ru", delay, reason="rate_limited", status_code=429)
         raise_tool_error(RateLimitedError("chitaigorod", retry_after_s=delay))
 
-    raw_cookie = urllib.parse.unquote(response.cookies.get("access-token") or "").strip()
     if not raw_cookie:
         raise_tool_error(
             TransportDownError(
-                f"chitaigorod_token: HEAD / returned HTTP {response.status_code} without anonymous access-token cookie",
+                f"chitaigorod_token: storefront bootstrap returned HTTP {response.status_code} without anonymous access-token cookie",
                 provider="chitaigorod",
                 status_code=response.status_code,
             )

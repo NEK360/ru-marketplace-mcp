@@ -586,6 +586,7 @@
     <test file="packages/chitaigorod-connector/tests/test_parser.py" name="test_parse_search_price_asc_live_fixture" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
     <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_401_refreshes_anonymous_guest_token_once" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
     <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_429_and_waf_html_and_bad_json_classify_apart" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
+    <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_bootstrap_guest_token_falls_back_to_public_get_when_head_is_refused" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
     <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_bootstrap_guest_token_reads_cookie_and_classifies_errors" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
     <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_card_404_raises_not_found" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
     <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_card_accepts_numeric_id_and_url" requirements="R-CHITAIGOROD-CONNECTOR.tier1-books" />
@@ -1173,6 +1174,8 @@
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_card_live_fixture_not_found_and_id_mismatch_drift" requirements="R-DOMLENTA-CONNECTOR.card" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_extract_product_id_strict_hosts_and_ports" requirements="R-DOMLENTA-CONNECTOR.hosts" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_kopeck_conversion_diy_units_and_oos_clearing" requirements="R-DOMLENTA-CONNECTOR.prices" />
+    <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_post_follows_one_same_host_canonical_redirect_preserving_body" requirements="R-DOMLENTA-CONNECTOR.search" />
+    <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_post_refuses_off_host_redirect_without_following" requirements="R-DOMLENTA-CONNECTOR.search" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_qrator_html_wall_raises_challenge_required_uncached" requirements="R-DOMLENTA-CONNECTOR.walls" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_search_live_fixtures_drill_laminat_and_empty" requirements="R-DOMLENTA-CONNECTOR.search" />
     <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_selfcheck_bypasses_cache_and_gates_on_prices" requirements="R-DOMLENTA-CONNECTOR.selfcheck" />
@@ -1943,6 +1946,7 @@
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_target_accepts_valid_compday_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_target_rejects_hostile_and_non_product_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_compday_card_rejects_foreign_urls_before_transport" requirements="R-NAV-HOSTS.invariant" />
+    <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_post_refuses_off_host_redirect_without_following" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_parse_product_input_rejects_malformed_and_foreign_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_validate_redirect_path_enforces_host_path_and_expected_id" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/globus-connector/tests/test_server.py" name="test_card_rejects_foreign_and_malformed_before_transport" requirements="R-NAV-HOSTS.invariant" />
@@ -1970,6 +1974,8 @@
     <test file="packages/metro-connector/tests/test_server.py" name="test_card_rejects_fetch_only_and_foreign_urls_before_transport" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/nix-connector/tests/test_parser.py" name="test_extract_offers_url_validates_host_scheme_path_and_good_id" requirements="R-NAV-HOSTS" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_hostile_or_mismatched_offers_data_url_with_zero_extra_requests" requirements="R-NAV-HOSTS" title="Invalid, off-host, wrong-path, or wrong-good_id #goods_offers URLs never trigger an HTTP call." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_cookie_bootstrap_accepts_same_host_302_when_session_cookie_is_issued" requirements="R-NAV-HOSTS" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_cookie_bootstrap_rejects_unsafe_or_cookie_less_302" requirements="R-NAV-HOSTS" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_extract_product_id_accepts_valid_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/petrovich-connector/tests/test_parser.py" name="test_extract_product_id_rejects_foreign_and_malformed_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/petrovich-connector/tests/test_server.py" name="test_card_rejects_foreign_and_fetch_only_hosts_before_transport" requirements="R-NAV-HOSTS.invariant" />
@@ -1998,6 +2004,8 @@
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_conflicting_product_evidence_before_cache_and_recovers" requirements="R-NIX-CONNECTOR.isolation" title="A conflicting HTTP 200 cannot become a healthy cache entry for the requested ID." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_rejects_hostile_or_mismatched_offers_data_url_with_zero_extra_requests" requirements="R-NIX-CONNECTOR.isolation" title="Invalid, off-host, wrong-path, or wrong-good_id #goods_offers URLs never trigger an HTTP call." />
     <test file="packages/nix-connector/tests/test_server.py" name="test_card_transient_live_offers_failure_warns_and_skips_cache" requirements="R-NIX-CONNECTOR.prices" title="Transient view=offers failure keeps static prices with an explicit warning and skips cache." />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_cookie_bootstrap_accepts_same_host_302_when_session_cookie_is_issued" requirements="R-NIX-CONNECTOR.isolation" />
+    <test file="packages/nix-connector/tests/test_server.py" name="test_cookie_bootstrap_rejects_unsafe_or_cookie_less_302" requirements="R-NIX-CONNECTOR.isolation" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_first_429_reports_active_cooldown" requirements="R-NIX-CONNECTOR.retry-hint" />
     <test file="packages/nix-connector/tests/test_server.py" name="test_search_returns_parsed_items_from_real_fixture" requirements="R-NIX-CONNECTOR,R-NIX-CONNECTOR.isolation" />
   </requirement>
