@@ -146,7 +146,6 @@ async def test_post_follows_one_same_host_canonical_redirect_preserving_body() -
     assert calls[1].url.path.rstrip("/") == calls[0].url.path.rstrip("/")
 
 
-
 @pytest.mark.req("R-NAV-HOSTS.invariant", "R-DOMLENTA-CONNECTOR.search")
 async def test_post_refuses_off_host_redirect_without_following() -> None:
     calls: list[httpx.Request] = []
@@ -159,8 +158,12 @@ async def test_post_refuses_off_host_redirect_without_following() -> None:
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler), headers=server.HEADERS) as client:
         status, body, retry_after = await server._post_json_with_retries(
-            client, server.OFFERS_SEARCH_URL, payload={"filter": {"query": "кроссовки"}},
-            max_bytes=100_000, retries=0, backoff_s=0
+            client,
+            server.OFFERS_SEARCH_URL,
+            payload={"filter": {"query": "кроссовки"}},
+            max_bytes=100_000,
+            retries=0,
+            backoff_s=0,
         )
 
     assert status == 301
@@ -168,6 +171,7 @@ async def test_post_refuses_off_host_redirect_without_following() -> None:
     assert len(calls) == 1
     with pytest.raises(ToolError, match="transport_down"):
         server._classify_and_decode(status, body, retry_after, "domlenta_test")
+
 
 @pytest.mark.req("R-DOMLENTA-CONNECTOR.search")
 async def test_search_live_fixtures_drill_laminat_and_empty(monkeypatch: pytest.MonkeyPatch) -> None:
