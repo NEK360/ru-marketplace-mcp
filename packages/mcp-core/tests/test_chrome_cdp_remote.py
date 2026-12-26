@@ -6,7 +6,6 @@ These tests do not create a Cloudflare session or contact external services.
 from __future__ import annotations
 
 import pytest
-
 from mcp_core.transport import cdp_probe, chrome_cdp, remote_cdp
 
 ENDPOINT = "wss://api.cloudflare.com/client/v4/accounts/test-account/browser-run/devtools/browser"
