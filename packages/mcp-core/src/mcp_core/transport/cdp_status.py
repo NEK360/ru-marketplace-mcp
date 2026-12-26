@@ -28,7 +28,6 @@ from typing import Any
 
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice
 
-
 _OFFSCREEN_LIMIT = -10000
 _SHOW_LEFT = 80
 _SHOW_TOP = 40
