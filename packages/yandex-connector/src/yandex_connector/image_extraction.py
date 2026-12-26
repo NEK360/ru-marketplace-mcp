@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import html as _html
 import re
-from typing import Any
 import urllib.parse
+from typing import Any
 
 
 _YANDEX_IMAGE_HOSTS = frozenset({"avatars.mds.yandex.net", "avatars.mdst.yandex.net"})
