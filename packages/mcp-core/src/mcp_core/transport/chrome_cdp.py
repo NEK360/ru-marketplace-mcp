@@ -88,10 +88,9 @@ from playwright.async_api import TimeoutError as _PlaywrightTimeoutError
 
 from mcp_core.errors import ConnectorError, ErrorCode, TransportDownError, raise_tool_error
 from mcp_core.redact import redact_error_text
-from mcp_core.transport import cdp_port, nav_guard
+from mcp_core.transport import cdp_port, cdp_status, nav_guard
 from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_budget
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
-from mcp_core.transport import cdp_status
 from mcp_core.transport.cdp_status import is_off_screen as _is_off_screen
 from mcp_core.transport.raw_targets import close_target
 from mcp_core.transport.remote_cdp import (
