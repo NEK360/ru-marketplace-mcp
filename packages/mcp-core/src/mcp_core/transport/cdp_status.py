@@ -23,8 +23,6 @@ these diagnostic functions separate without creating a circular import.
 
 from __future__ import annotations
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from typing import Any
 
