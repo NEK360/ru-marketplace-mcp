@@ -12,7 +12,7 @@ import pytest
 from mcp_core.transport import cdp_probe, chrome_cdp
 
 
-ENDPOINT = "wss://api.cloudflare.com/client/v4/accounts/test-account/browser-run/devtools/browser?keep_alive=600000"
+ENDPOINT = "wss://api.cloudflare.com/client/v4/accounts/test-account/browser-run/devtools/browser"
 TOKEN = "test-token-not-a-real-secret"
 
 
