@@ -384,11 +384,11 @@ def _refused_price_warnings(offers: list[dict[str, Any]]) -> list[str]:
 
 def _to_product(raw: dict[str, Any]) -> YandexProduct:
     image = str(raw.get("image") or "")
-    images = [
-        str(candidate)
-        for candidate in (raw.get("images") or [])
-        if isinstance(candidate, str) and candidate
-    ] if isinstance(raw.get("images"), list) else []
+    images = (
+        [str(candidate) for candidate in (raw.get("images") or []) if isinstance(candidate, str) and candidate]
+        if isinstance(raw.get("images"), list)
+        else []
+    )
     if image and image not in images:
         images.insert(0, image)
     return YandexProduct(
