@@ -5,9 +5,9 @@ These tests do not create a Cloudflare session or contact external services.
 
 from __future__ import annotations
 
-import pytest
 from contextlib import asynccontextmanager
 
+import pytest
 from mcp_core.transport import cdp_probe, chrome_cdp
 
 
