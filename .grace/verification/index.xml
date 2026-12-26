@@ -1941,12 +1941,12 @@
     <test file="packages/chitaigorod-connector/tests/test_parser.py" name="test_extract_product_slug_accepts_valid_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/chitaigorod-connector/tests/test_parser.py" name="test_extract_product_slug_rejects_foreign_and_malformed_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/chitaigorod-connector/tests/test_server.py" name="test_card_rejects_foreign_and_fetch_only_hosts_before_transport" requirements="R-NAV-HOSTS.invariant" />
-    <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_post_refuses_off_host_redirect_without_following" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/cian-connector/tests/test_page_hosts.py" name="test_schemeless_foreign_links_have_no_id" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/cian-connector/tests/test_page_hosts.py" name="test_schemeless_offer_links_keep_the_id" requirements="R-NAV-HOSTS.kept-inputs" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_target_accepts_valid_compday_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/compday-connector/tests/test_parser.py" name="test_parse_card_target_rejects_hostile_and_non_product_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/compday-connector/tests/test_server.py" name="test_compday_card_rejects_foreign_urls_before_transport" requirements="R-NAV-HOSTS.invariant" />
+    <test file="packages/domlenta-connector/tests/test_domlenta.py" name="test_post_refuses_off_host_redirect_without_following" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_parse_product_input_rejects_malformed_and_foreign_inputs" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/globus-connector/tests/test_parser.py" name="test_validate_redirect_path_enforces_host_path_and_expected_id" requirements="R-NAV-HOSTS.invariant" />
     <test file="packages/globus-connector/tests/test_server.py" name="test_card_rejects_foreign_and_malformed_before_transport" requirements="R-NAV-HOSTS.invariant" />
