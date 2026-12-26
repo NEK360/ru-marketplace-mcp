@@ -108,7 +108,9 @@ class YandexProduct(BaseModel):
     is_express: bool = Field(default=False, description="Whether express delivery is offered.")
     url: str = Field(default="", description="Canonical product page URL.")
     image: str = Field(default="", description="Primary product image URL.")
-    images: list[str] = Field(default_factory=list, description="Additional product image URLs from the rendered SERP card.")
+    images: list[str] = Field(
+        default_factory=list, description="Additional product image URLs from the rendered SERP card."
+    )
 
 
 class YandexSearchResponse(BaseModel):
@@ -145,7 +147,9 @@ class YandexCardResponse(BaseModel):
     seller: str = Field(default="", description="Seller of the default offer.")
     description: str = Field(default="", description="Product description.")
     image: str = Field(default="", description="Primary product image URL.")
-    images: list[str] = Field(default_factory=list, description="Product image gallery URLs when exposed by the rendered page.")
+    images: list[str] = Field(
+        default_factory=list, description="Product image gallery URLs when exposed by the rendered page."
+    )
     price_rub: float | None = Field(
         default=None, description="Everyday price in roubles, with no payment condition. " + ANONYMOUS_PRICE_NOTE
     )
