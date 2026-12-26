@@ -144,6 +144,8 @@ def _remote_cdp_config(environ: Mapping[str, str] | None = None) -> tuple[str | 
     token = (env.get("CHROME_CDP_AUTH_TOKEN") or "").strip()
     if not token:
         raise ValueError("CHROME_CDP_AUTH_TOKEN is required with CHROME_CDP_WS_ENDPOINT")
+    if any(ord(char) < 0x20 or ord(char) == 0x7F for char in token):
+        raise ValueError("CHROME_CDP_AUTH_TOKEN must not contain control characters")
     return endpoint, token
 
 
