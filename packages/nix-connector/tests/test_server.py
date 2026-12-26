@@ -104,7 +104,6 @@ async def test_cookie_bootstrap_accepts_same_host_302_when_session_cookie_is_iss
     assert cookie == "fixture-session"
     assert calls == [f"{server.SITE_BASE}/include/footer2.php"]
 
-
 @pytest.mark.req("R-NIX-CONNECTOR.anonymous-cookie-bootstrap")
 @pytest.mark.parametrize(
     ("location", "issue_cookie"),
