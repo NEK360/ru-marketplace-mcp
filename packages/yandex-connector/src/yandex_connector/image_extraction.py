@@ -14,9 +14,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 import html as _html
 import re
-from collections.abc import Callable, Iterable
 from typing import Any
 from urllib.parse import urlsplit
 
