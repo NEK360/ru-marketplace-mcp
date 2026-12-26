@@ -25,6 +25,7 @@ LIVE_FIXTURE = Path(__file__).parent / "fixtures" / "search_grid_live.html"
 SEARCH_GOLDEN = [
     "body_snippet:str",
     "items[].brand:null",
+    "items[].image_url:str",
     "items[].old_price_marked:bool",
     "items[].old_price_text:null",
     "items[].old_price_text:str",

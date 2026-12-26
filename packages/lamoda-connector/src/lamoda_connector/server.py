@@ -28,7 +28,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _extract_sku: Resolve and normalize SKU handles or product URLs.
-# _search_item_from_tile: Normalize rendered price/title fields.
+# _search_item_from_tile: Normalize rendered title/price fields and the first usable HTTPS photo.
 # _graphql_via_https: POST the SKU query over plain HTTPS and return status/body.
 # _graphql_via_cdp: POST the query inside the operator's Chrome with bounded transport.
 # _graphql_card: Try HTTPS then CDP; parse GraphQL details; the card tool commits validated data.
@@ -241,10 +241,39 @@ _SEARCH_EXTRACT_TEMPLATE = """
             '[class*="__price-new"], [class*="__price-single"], [class*="d-card__current-price"]'
         )).some(el => !isNonRegularPriceKind(el, priceRoot));
         const brandEl = card.querySelector('[class*="brand-name"]');
+        // A tile can contain a hidden lazy-load placeholder before its real photo.
+        // Inspect every image/source node and accept the first usable HTTPS candidate.
+        let imageUrl = null;
+        for (const img of card.querySelectorAll('img, source')) {
+            const srcset = img.getAttribute('srcset') || img.getAttribute('data-srcset') || '';
+            const firstSrcset = srcset.split(',')[0].trim().split(/\\s+/)[0] || '';
+            const candidates = [
+                img.currentSrc,
+                img.getAttribute('data-src'),
+                img.getAttribute('data-lazy-src'),
+                img.getAttribute('data-original'),
+                img.getAttribute('data-original-src'),
+                firstSrcset,
+                img.getAttribute('src')
+            ];
+            for (const candidate of candidates) {
+                if (!candidate) continue;
+                try {
+                    const parsedImage = new URL(candidate, window.location.href);
+                    if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password &&
+                        !/(?:^|[/])(?:blank|placeholder|no[-_]?image|spacer|avatar|logo|icon)(?:[._/]|$)/i.test(parsedImage.pathname)) {
+                        imageUrl = parsedImage.href;
+                        break;
+                    }
+                } catch (_) {}
+            }
+            if (imageUrl) break;
+        }
         out.push({
             sku: m[1],
             title: title,
             brand: cleanText(brandEl),
+            image_url: imageUrl,
             old_price_text: cleanPriceText(oldPriceEl),
             old_price_marked: oldPriceMarked,
             price_texts: priceTextsIn(priceRoot),
@@ -344,6 +373,7 @@ def _search_item_from_tile(tile: dict[str, Any]) -> LamodaSearchItemOut:
         price_rub=price,
         old_price_rub=old_price,
         url=tile.get("url"),
+        image_url=tile.get("image_url"),
     )
 
 

@@ -909,8 +909,9 @@ async def avito_card(
             item["url"] = item["url"] or _avito_page_link(url) or f"{SITE_BASE}/{item_id}"
             item["availability"], item["availability_evidence"] = _state.card_availability(body, item_id)
             _apply_details(item, details)
+            photo_urls = _state.photo_urls(body, item_id)
             price_warnings = _apply_sale(item, *_state.card_sale_price(body, item_id))
-            result = AvitoCardResponse(**item, tier_used=tier)
+            result = AvitoCardResponse(**item, tier_used=tier, image_url=photo_urls[0] if photo_urls else None)
             if tier != "cache":
                 _pacer.record_success()
             card = result.model_dump(by_alias=True, exclude={"meta", "seller"})
@@ -927,7 +928,7 @@ async def avito_card(
         if result.availability != _state.ACTIVE:
             result.photos_status = "skipped_inactive"
             return result
-        images = await _attach_photos(result, _state.photo_urls(body, item_id), photos)
+        images = await _attach_photos(result, photo_urls, photos)
         payload = result.model_dump(by_alias=True, mode="json")
         content: list[TextContent | ImageContent] = [
             TextContent(type="text", text=json.dumps(payload, ensure_ascii=False))

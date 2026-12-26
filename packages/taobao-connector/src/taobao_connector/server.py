@@ -54,7 +54,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC. Use
 # _search_url: Build canonical percent-encoded search/cache/handoff URLs.
 # _is_tmall_url: Recognize the exact unsupported card host without accepting its item id.
 # _extract_item_id: Validate item identifiers before constructing browser URLs.
-# _search_item_from_tile: Normalize rendered Taobao/Tmall tiles without currency conversion.
+# _search_item_from_tile: Normalize rendered Taobao/Tmall tiles and the first usable HTTPS product photo without currency conversion.
 # _cdp_render: Serialize paced browser reads, bound empty-grid polling and support challenge recovery.
 # _login_wall_markers: Detect title-less login walls from structural signals.
 # _grid_still_loading: An empty search page still rendering its grid, never a page offering login routes.
@@ -324,6 +324,15 @@ _SEARCH_EXTRACT_TEMPLATE = """
                 else if (!location && /发货地|广东|浙江|江苏|上海|北京/.test(line)) location = line;
             }
         }
+        // Skip empty placeholders and accept only the first real HTTPS product photo.
+        const imageUrl = Array.from(card.querySelectorAll('img, source')).flatMap(img => [
+            img.currentSrc, img.getAttribute('data-src'), img.getAttribute('data-lazy-src'), img.getAttribute('data-original'),
+            img.getAttribute('data-original-src'), (img.getAttribute('srcset') || img.getAttribute('data-srcset') || '').split(',')[0].trim().split(/\\s+/)[0], img.getAttribute('src')
+        ]).map(raw => {
+            if (!raw) return null;
+            try { const image = new URL(raw, window.location.href); return image.protocol === 'https:' && !image.username && !image.password && !/(?:^|[/])(?:blank|placeholder|no[-_]?image|spacer|avatar|logo|icon)(?:[._/]|$)/i.test(image.pathname) ? image.href : null; }
+            catch (_) { return null; }
+        }).find(Boolean) || null;
         out.push({
             item_id: m[1],
             title: title,
@@ -331,6 +340,7 @@ _SEARCH_EXTRACT_TEMPLATE = """
             shop_name: shop,
             location: location,
             sales: sales,
+            image_url: imageUrl,
             url: 'https://' + productUrl.hostname + '/item.htm?id=' + m[1]
         });
         if (out.length >= 48) break;
@@ -524,6 +534,7 @@ def _search_item_from_tile(tile: dict[str, Any]) -> TaobaoSearchItemOut:
         location=R.flatten_text(tile.get("location")),
         sales=R.flatten_text(tile.get("sales")),
         url=tile.get("url"),
+        image_url=tile.get("image_url"),
     )
 
 

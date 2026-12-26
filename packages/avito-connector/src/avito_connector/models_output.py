@@ -65,6 +65,10 @@ class AvitoSearchItemOut(BaseModel):
     is_company: bool | None = Field(default=None, description="Whether the seller is a company profile.")
     posted_at: str | None = Field(default=None, description="Publication time as reported by Avito.")
     images: int = Field(default=0, description="Number of images attached to the listing.")
+    image_url: str | None = Field(
+        default=None,
+        description="Primary listing photo URL when the search endpoint exposes a safe HTTPS image.",
+    )
     availability: Literal["active", "reserved", "unknown"] = Field(
         default="unknown",
         description=(
@@ -177,6 +181,10 @@ class AvitoCardResponse(BaseModel):
     posted_at: str | None = Field(default=None, description="Publication time as reported by Avito.")
     views: int | None = Field(default=None, description="Total view count.")
     images: int | None = Field(default=None, description="Number of images attached; None when the page does not say.")
+    image_url: str | None = Field(
+        default=None,
+        description="First listing photo URL from Avito's own gallery state; None when the page has no safe image URL.",
+    )
     seller: AvitoSellerOut | None = Field(default=None, description="Seller info.")
     url: str = Field(default="", description="Canonical avito.ru listing URL.")
     tier_used: str = Field(default="", description="Fetch tier used.")

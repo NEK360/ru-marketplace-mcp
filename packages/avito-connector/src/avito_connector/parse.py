@@ -21,7 +21,7 @@ Moved verbatim out of server.py (move-only); server.py re-imports every name, so
 # _seller_profile_url: Validate Avito-only profile URLs or expand bare or kind-prefixed seller ids.
 # seller_handle: The seller id avito_seller opens as the same profile (bare, or brands/<id> / user/<id>).
 # _raise_for_search_error: Classify HTTP200 JSON challenge/rate/upstream errors from envelope metadata only.
-# _parse_search_items: Require a known items list (including []); normalize listings, dates, places and nullable prices;
+# _parse_search_items: Require a known items list (including []); normalize listings, dates, places, safe HTTPS photo URLs and nullable prices;
 #                      a sale discount gives the price paid plus old_price_rub/discount_percent (item_state).
 # END_MODULE_MAP
 
@@ -537,6 +537,34 @@ def _raise_for_search_error(payload: dict) -> None:
     raise TransportDownError(_redact(f"Avito search API returned an error: {detail}"), provider="avito")
 
 
+def _search_image_url(raw_images: Any) -> str | None:
+    """Pick only a direct HTTPS Avito listing photo URL from a search hit."""
+    candidates = raw_images[:8] if isinstance(raw_images, list) else [raw_images]
+    for entry in candidates:
+        values: list[Any] = [entry]
+        if isinstance(entry, dict):
+            values = [
+                entry.get(key)
+                for key in ("url", "src", "imageUrl", "image_url", "previewUrl", "preview_url", "full", "original")
+            ]
+        for value in values:
+            if not isinstance(value, str) or not value.strip():
+                continue
+            try:
+                parsed = urllib.parse.urlsplit(value.strip())
+                host = (parsed.hostname or "").lower()
+                if (
+                    parsed.scheme == "https"
+                    and parsed.username is None
+                    and parsed.password is None
+                    and (host == "img.avito.st" or host.endswith(".img.avito.st"))
+                ):
+                    return urllib.parse.urlunsplit(parsed)
+            except ValueError:
+                continue
+    return None
+
+
 def _parse_search_items(payload: dict) -> tuple[list[dict[str, Any]], int | None]:
     """Best-effort extraction of items + total from a js/items payload.
 
@@ -632,6 +660,7 @@ def _parse_search_items(payload: dict) -> tuple[list[dict[str, Any]], int | None
                 "is_company": R.first_present(seller, "isCompany", "is_company") if seller else None,
                 "posted_at": _posted_at(it),
                 "images": images_count,
+                "image_url": _search_image_url(images),
                 "availability": _state.search_availability(it),
             }
         )

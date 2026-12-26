@@ -33,6 +33,7 @@ SEARCH_SHAPE_REFERENCE: tuple[str, ...] = (
     "anchors_total:int",
     "body_snippet:str",
     "grid_loading:bool",
+    "items[].image_url:null",
     "items[].item_id:str",
     "items[].location:str",
     "items[].price_texts.attached[]:str",

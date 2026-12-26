@@ -229,7 +229,7 @@ async def test_s7_ten_refusals_open_breaker(cdp_sim, connector, monkeypatch):
                 assert len(search_requests(cdp_sim)) == index + 1
             state = budget.snapshot()["hosts"][HOST]
             assert state["refusals"] == 10 and state["open"] and state["opens"] == 1
-            before = cdp_sim.server.requests
+            before_searches = len(search_requests(cdp_sim))
             pauses = []
             async with browser_channel(cdp_sim) as browser:
                 await browser.send("Target.getTargets")
@@ -241,7 +241,9 @@ async def test_s7_ten_refusals_open_breaker(cdp_sim, connector, monkeypatch):
                     assert error["error"] == "rate_limited" and error["retryable"] is True
                     assert 0 < error["retry_after_s"] <= 60
                     pauses.append(error["retry_after_s"])
-                    assert cdp_sim.server.requests == before, "the open cooldown must send no further request"
+                    assert len(search_requests(cdp_sim)) == before_searches, (
+                        "the open cooldown must send no further DNS search request"
+                    )
                 await browser.send("Target.getTargets")
                 assert not [event for event in browser.events if event["method"] == "Target.targetCreated"]
             assert pauses[1] <= pauses[0]

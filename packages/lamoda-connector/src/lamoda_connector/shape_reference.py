@@ -27,6 +27,7 @@ from collections.abc import Iterable
 SEARCH_SHAPE_REFERENCE: tuple[str, ...] = (
     "body_snippet:str",
     "items[].brand:str",
+    "items[].image_url:null",
     "items[].old_price_marked:bool",
     "items[].old_price_text:str",
     "items[].price_texts.attached[]:str",

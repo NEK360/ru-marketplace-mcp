@@ -28,7 +28,7 @@ NEVER write to stdout in a stdio MCP server — it corrupts JSON-RPC.
 # START_MODULE_MAP
 # _polite_wait: Delegate this source's pacing gap to mcp_core.kit.polite_wait.
 # _extract_product_id: Validate bare handles or citilink.ru product URLs before navigation (shared host check).
-# _search_item_from_tile: Normalize attached/current and old-price tile fields.
+# _search_item_from_tile: Normalize current/old-price fields and the first usable HTTPS product photo.
 # _render: Delegate paced browser navigation and extractor execution to mcp_core.kit.render_json.
 # _cdp_render: Render a page; on a 429 view the home page once and retry once (R-CITILINK-429-WARMUP).
 # _is_qrator_wall: Detect positive document-title or Qrator markup evidence.
@@ -210,8 +210,36 @@ _SEARCH_EXTRACT_TEMPLATE = """
         const oldPriceEl = selectRegularPriceEl(card, '[data-meta-name="Snippet__old-price"]');
 
         const candidates = priceTextsIn(card);
+        // Some layouts use lazy loading or <picture><source srcset>; skip empty placeholders.
+        let imageUrl = null;
+        for (const img of card.querySelectorAll('img, source')) {
+            const srcset = img.getAttribute('srcset') || img.getAttribute('data-srcset') || '';
+            const firstSrcset = srcset.split(',')[0].trim().split(/\\s+/)[0] || '';
+            const candidates = [
+                img.currentSrc,
+                img.getAttribute('data-src'),
+                img.getAttribute('data-lazy-src'),
+                img.getAttribute('data-original'),
+                img.getAttribute('data-original-src'),
+                firstSrcset,
+                img.getAttribute('src')
+            ];
+            for (const candidate of candidates) {
+                if (!candidate) continue;
+                try {
+                    const parsedImage = new URL(candidate, window.location.href);
+                    if (parsedImage.protocol === 'https:' && !parsedImage.username && !parsedImage.password &&
+                        !/(?:^|[/])(?:blank|placeholder|no[-_]?image|spacer|avatar|logo|icon)(?:[._/]|$)/i.test(parsedImage.pathname)) {
+                        imageUrl = parsedImage.href;
+                        break;
+                    }
+                } catch (_) {}
+            }
+            if (imageUrl) break;
+        }
         out.push({
             product_id: m[1],
+            image_url: imageUrl,
             title: title,
             price_meta: metaPrice,
             price_text: cleanPriceText(priceEl),
@@ -326,6 +354,7 @@ def _search_item_from_tile(tile: dict[str, Any]) -> CitilinkSearchItemOut:
         price_rub=price,
         old_price_rub=old_price,
         url=norm_url,
+        image_url=tile.get("image_url"),
     )
 
 

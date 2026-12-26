@@ -25,6 +25,7 @@ SEARCH_GOLDEN = [
     "anchors_total:int",
     "body_snippet:str",
     "grid_loading:bool",
+    "items[].image_url:str",
     "items[].item_id:str",
     "items[].location:null",
     "items[].price_texts.attached:empty_array",

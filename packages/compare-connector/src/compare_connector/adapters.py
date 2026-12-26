@@ -10,7 +10,7 @@ identically.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Adapt each installed marketplace's native search tool into MarketOffer batches.
-# SCOPE: Per-source _search_* adapters, Ozon's bounded single-card read (_read_ozon_card), and _SEARCH_IMPLS.
+# SCOPE: Per-source _search_* adapters, native image_url propagation, Ozon's bounded single-card read (_read_ozon_card), and _SEARCH_IMPLS.
 # REQUIREMENTS: R-COMPARE-CONDITIONAL-PRICE; R-COMPARE-LANDED-DUTY; R-OZON-CUSTOMS-DUTY; R-OZON-SEARCH-NUMERIC; R-COMPARE-DEEP-TRAPS.
 # DEPENDS: mcp_core resilience; local adapt, customs, decide, models_output, source_error; host server module state via _ACTIVE_HOST.
 # LINKS: M-COMPARE; M-COMPARE-CUSTOMS; M-COMPARE-DECIDE; M-COMPARE-SOURCE-ERROR; M-WB; M-YANDEX; M-OZON; M-AVITO; M-TAOBAO; M-MEGAMARKET; M-LAMODA; M-DNS; M-CITILINK; M-ALIEXPRESS.
@@ -94,6 +94,7 @@ async def _search_wildberries(query: str, limit: int) -> list[MarketOffer]:
                 # total_quantity tells an unknown from a sold-out.
                 in_stock=item.in_stock if item.total_quantity is not None else None,
                 url=_wb_product_url(item.nm_id),
+                image_url=getattr(item, "image_url", "") or "",
             )
         )
         if decision.note:
@@ -258,8 +259,31 @@ async def _search_avito(query: str, limit: int) -> list[MarketOffer]:
                 rating_count=None,
                 in_stock=None,
                 url=item.url or "",
+                image_url=getattr(item, "image_url", "") or "",
             )
         )
+    # Avito's search endpoint commonly reports only imagesCount. Enrich a small,
+    # bounded prefix from the listing's own gallery state; no image bytes are fetched.
+    card_reader = getattr(server, "avito_card", None)
+    if callable(card_reader):
+        for item, offer in zip((getattr(response, "items", None) or [])[:3], offers[:3], strict=False):
+            if offer.image_url:
+                continue
+            target = item.url or str(item.item_id or "")
+            if not target:
+                continue
+            try:
+                card = await asyncio.wait_for(card_reader(item_id_or_url=target, photos=0), timeout=8.0)
+                photo_url = getattr(card, "image_url", None)
+                if isinstance(photo_url, str):
+                    # Assignment to an existing Pydantic object does not necessarily
+                    # re-run field validators; round-trip through MarketOffer first.
+                    safe_url = MarketOffer(image_url=photo_url).image_url
+                    if safe_url:
+                        offer.image_url = safe_url
+            except Exception:
+                # A photo-only enrichment must never discard an otherwise valid Avito offer.
+                continue
     return OfferBatch(offers, response, region=getattr(response, "location_id", "") or "")
 
 
@@ -301,6 +325,7 @@ async def _search_taobao(query: str, limit: int) -> list[MarketOffer]:
                 rating_count=None,
                 in_stock=None,
                 url=url,
+                image_url=getattr(item, "image_url", "") or "",
             )
         )
     return OfferBatch(offers, response)
@@ -351,6 +376,7 @@ async def _search_lamoda(query: str, limit: int) -> list[MarketOffer]:
                 rating_count=None,
                 in_stock=None,
                 url=item.url or "",
+                image_url=getattr(item, "image_url", "") or "",
             )
         )
     return OfferBatch(offers, response)
@@ -399,6 +425,7 @@ async def _search_citilink(query: str, limit: int) -> list[MarketOffer]:
                 rating_count=None,
                 in_stock=None,
                 url=item.url or "",
+                image_url=getattr(item, "image_url", "") or "",
             )
         )
     return OfferBatch(offers, response)
@@ -701,6 +728,7 @@ async def _search_nix(query: str, limit: int) -> list[MarketOffer]:
                 rating_count=None,
                 in_stock=item.in_stock,
                 url=item.url,
+                image_url=getattr(item, "image_url", None) or "",
             )
         )
         if decision.note:

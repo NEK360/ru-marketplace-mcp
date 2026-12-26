@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, 'feature/marketplace-search-images']
     types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
@@ -143,6 +143,10 @@ jobs:
   test:
     name: Tests (${{ matrix.os }}, py${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    # Bound matrix jobs so a stalled hosted runner cannot leave a PR check
+    # active indefinitely. The complete offline suite normally fits well below
+    # this ceiling on the supported desktop runners.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

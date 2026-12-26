@@ -31,8 +31,8 @@ Search tile: only the Wallet price and the struck price are shown, followed by
 the label «с WB Кошельком». ``price_rub`` is therefore the regular price when
 the page shows it, and the Wallet price otherwise — ``price_kind`` says which.
 
-Parsing is pure Python over plain text lines so it can be tested offline and
-survives CSS class churn; the JS side only collects text.
+Python parses prices and availability from plain text so those rules can be tested offline.
+The JS side also collects a candidate photo URL from the exact product tile; Python applies the WB CDN allowlist.
 """
 # START_MODULE_CONTRACT
 # PURPOSE: Read WB search and cards from rendered catalog pages without calling blocked API hosts.
@@ -44,7 +44,7 @@ survives CSS class churn; the JS side only collects text.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # _search_grid_is_empty: Tell an unrendered search page from an empty one.
-# render: Under the DOM lock, pace and open an owned page, check readiness and extract;
+# render: Under the DOM lock, pace and open an owned page, check readiness and extract tile text/photo candidates;
 #         one navigation-race retry repeats the full checked flow before caching success;
 #         a search page that came back without tiles is opened once more.
 # END_MODULE_MAP
@@ -144,12 +144,35 @@ SEARCH_EXTRACT_JS = r"""
     const lines = (el.innerText || '').split('\n').map(clean).filter(Boolean).slice(0, 30).map(s => s.slice(0, 300));
     const a = el.querySelector('a[href*="/catalog/"]');
     const label = a ? clean(a.getAttribute('aria-label') || a.getAttribute('title') || '') : '';
+    // Read the real product image URL from this exact tile. Do not construct a
+    // CDN path from the nmId; Python's WbCardItem validator applies the host allowlist.
+    let imageUrl = '';
+    for (const photo of el.querySelectorAll('img, source')) {
+      const srcset = photo.getAttribute('srcset') || photo.getAttribute('data-srcset') || '';
+      const srcsetCandidate = clean(srcset.split(',')[0] || '').split(/\s+/)[0] || '';
+      const imageCandidates = [
+        photo.currentSrc,
+        photo.getAttribute('data-src'),
+        photo.getAttribute('data-lazy-src'),
+        photo.getAttribute('data-original'),
+        photo.getAttribute('data-original-src'),
+        srcsetCandidate,
+        photo.getAttribute('src')
+      ];
+      imageUrl = imageCandidates.find(
+        value => typeof value === 'string' && value.toLowerCase().startsWith('https://')
+      ) || '';
+      if (imageUrl) break;
+    }
     const pick = sel => [...el.querySelectorAll(sel)].map(e => clean(e.innerText)).filter(t => t.indexOf('₽') >= 0).slice(0, 3);
     // A Wallet price carries an icon beside the current price (live 2026-10-13); a narrow
     // tile drops the «с WB Кошельком» caption but keeps the icon.
     const cur = el.querySelector('[data-testid="product-card-current-price"]');
     const walletIcon = !!(cur && cur.parentElement && cur.parentElement.querySelector(':scope > .mo-icon'));
-    tiles.push({nm: nm, lines: lines, label: label.slice(0, 300), del: pick('del, s'), wallet: pick('[class*="wallet" i]'), wallet_icon: walletIcon});
+    tiles.push({
+      nm: nm, lines: lines, label: label.slice(0, 300), image_url: imageUrl,
+      del: pick('del, s'), wallet: pick('[class*="wallet" i]'), wallet_icon: walletIcon
+    });
     if (tiles.length >= 60) break;
   }
   return JSON.stringify({title: document.title || '', url: location.href, tiles: tiles});
@@ -459,6 +482,11 @@ def parse_search_tile(tile: dict[str, Any]) -> dict[str, Any] | None:
         "in_stock": True if price is not None else (None if prices else False),
         "price_rub": price,
         "price_original_rub": crossed,
+        "image_url": (
+            tile.get("image_url")
+            if isinstance(tile.get("image_url"), str) and tile.get("image_url", "").startswith("https://")
+            else None
+        ),
         "wallet_price_rub": wallet,
         "price_kind": "regular" if regular is not None else ("wallet" if wallet is not None else ""),
         "delivery": delivery,
