@@ -4,7 +4,6 @@ The runtime object is the owning chrome_cdp module. Passing it explicitly keeps
 these diagnostic functions separate without creating a circular import.
 """
 
-from __future__ import annotations
 
 # START_MODULE_CONTRACT
 # PURPOSE: Report local or remote CDP status and control the local browser window.
@@ -21,6 +20,8 @@ from __future__ import annotations
 # browser_status: Verify the configured CDP session and report local window state when available.
 # show_browser_window: Bring a local scraping Chrome target on-screen without navigating a website.
 # END_MODULE_MAP
+
+from __future__ import annotations
 
 from __future__ import annotations
 
