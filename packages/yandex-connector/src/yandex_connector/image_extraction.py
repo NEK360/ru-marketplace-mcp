@@ -97,9 +97,7 @@ def _best_image_from_img_tag(tag: str) -> str:
     return max(candidates, key=lambda item: item[0])[1] if candidates else ""
 
 
-def search_images_by_product_id(
-    html: str, iter_tags: Any
-) -> dict[str, list[str]]:
+def search_images_by_product_id(html: str, iter_tags: Any) -> dict[str, list[str]]:
     """Collect up to eight real image URLs for each product linked from a SERP card."""
     images: dict[str, list[str]] = {}
     active_product_id = ""
@@ -138,9 +136,7 @@ def merged_image_urls(primary: str, additional: list[str] | None = None) -> list
     return result
 
 
-def attach_images_to_items(
-    items: list[dict[str, Any]], dom_images: dict[str, list[str]]
-) -> None:
+def attach_images_to_items(items: list[dict[str, Any]], dom_images: dict[str, list[str]]) -> None:
     """Merge DOM card images into zone/JSON-LD rows without losing source order."""
     for item in items:
         product_id = str(item.get("product_id") or "")
@@ -148,4 +144,3 @@ def attach_images_to_items(
         if image_urls:
             item["image"] = image_urls[0]
         item["images"] = image_urls
-
