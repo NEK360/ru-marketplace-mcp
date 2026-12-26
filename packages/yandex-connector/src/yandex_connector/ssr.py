@@ -72,6 +72,7 @@ import math
 import re
 from collections.abc import Iterator
 from typing import Any
+from urllib.parse import urlsplit
 
 from mcp_core.challenge import detect_challenge_html
 from mcp_core.kit import page_link
@@ -149,6 +150,123 @@ def _iter_tags(html: str) -> Iterator[str]:
             cursor += 1
         else:
             return
+
+
+# Product images in the public SERP are also present in the rendered DOM. The
+# anonymous zone payload does not contain them, and schema.org ItemList images
+# can be absent while the image itself is still rendered inside the product
+# link. Associate only images nested in a Yandex product-card anchor; this
+# deliberately excludes suggestion thumbnails, logos and unrelated page art.
+_YANDEX_IMAGE_HOSTS = frozenset({"avatars.mds.yandex.net", "avatars.mdst.yandex.net"})
+_PRODUCT_CARD_PATH_RE = re.compile(r"/(?:card/[^/]+|product(?:--[^/]+)?)/(\d+)/?$")
+_TAG_NAME_RE = re.compile(r"^<\s*(/?)\s*([a-z][a-z0-9:-]*)", re.IGNORECASE)
+
+
+def _tag_attribute(tag: str, name: str) -> str:
+    """Read one quoted or unquoted HTML attribute from a tag already tokenised by _iter_tags."""
+    pattern = re.compile(
+        r"\b" + re.escape(name) + r"\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))",
+        re.IGNORECASE,
+    )
+    match = pattern.search(tag)
+    if not match:
+        return ""
+    return next((value for value in match.groups() if value is not None), "")
+
+
+def _product_id_from_card_href(value: str) -> str:
+    href = _html.unescape(value).strip()
+    if not href:
+        return ""
+    parsed = urlsplit(href)
+    if parsed.scheme and (parsed.scheme.lower() != "https" or parsed.hostname != "market.yandex.ru"):
+        return ""
+    if parsed.netloc and parsed.hostname != "market.yandex.ru":
+        return ""
+    match = _PRODUCT_CARD_PATH_RE.search(parsed.path)
+    return match.group(1) if match else ""
+
+
+def _safe_yandex_image_url(value: str) -> str:
+    candidate = _html.unescape(value).strip()
+    if candidate.startswith("//"):
+        candidate = "https:" + candidate
+    elif candidate.startswith("http://"):
+        candidate = "https://" + candidate[len("http://") :]
+    if not candidate or len(candidate) > 2048:
+        return ""
+    parsed = urlsplit(candidate)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname not in _YANDEX_IMAGE_HOSTS
+        or parsed.username
+        or parsed.password
+        or parsed.port
+        or not parsed.path
+    ):
+        return ""
+    return candidate
+
+
+def _best_image_from_img_tag(tag: str) -> str:
+    src = _safe_yandex_image_url(_tag_attribute(tag, "src"))
+    if src:
+        return src
+    srcset = _tag_attribute(tag, "srcset")
+    candidates: list[tuple[int, str]] = []
+    for entry in srcset.split(","):
+        parts = entry.strip().split()
+        if not parts:
+            continue
+        url = _safe_yandex_image_url(parts[0])
+        if not url:
+            continue
+        width = 0
+        if len(parts) > 1:
+            match = re.fullmatch(r"(\d+)w", parts[1])
+            if match:
+                width = int(match.group(1))
+        candidates.append((width, url))
+    return max(candidates, key=lambda item: item[0])[1] if candidates else ""
+
+
+def _search_images_by_product_id(html: str) -> dict[str, list[str]]:
+    """Collect up to eight real image URLs for each product linked from a SERP card."""
+    images: dict[str, list[str]] = {}
+    active_product_id = ""
+    for tag in _iter_tags(html):
+        name_match = _TAG_NAME_RE.match(tag)
+        if not name_match:
+            continue
+        closing, name = name_match.groups()
+        name = name.lower()
+        if closing:
+            if name == "a":
+                active_product_id = ""
+            continue
+        if name == "a":
+            active_product_id = _product_id_from_card_href(_tag_attribute(tag, "href"))
+            continue
+        if name != "img" or not active_product_id:
+            continue
+        image = _best_image_from_img_tag(tag)
+        if not image:
+            continue
+        bucket = images.setdefault(active_product_id, [])
+        if image not in bucket and len(bucket) < 8:
+            bucket.append(image)
+    return images
+
+
+def _merged_image_urls(primary: str, additional: list[str] | None = None) -> list[str]:
+    result: list[str] = []
+    for candidate in [primary, *(additional or [])]:
+        safe = _safe_yandex_image_url(candidate)
+        if safe and safe not in result:
+            result.append(safe)
+        if len(result) >= 8:
+            break
+    return result
 
 
 # Visible copy shown when a query genuinely matched nothing. Distinguishing "no
@@ -784,6 +902,7 @@ def parse_search(html: str) -> dict[str, Any]:
     if looks_like_captcha(html):
         return {"status": ParseStatus.CAPTCHA, "items": [], "total": None}
 
+    dom_images = _search_images_by_product_id(html)
     collections = find_search_collections(html)
     source = collections if collections is not None else merge_card_collections(html)
     visible = _first_dict(source.get("visibleSearchResult"))
@@ -804,11 +923,23 @@ def parse_search(html: str) -> dict[str, Any]:
         # carry both prices — read those before the Plus-only schema.org list.
         zone_items = parse_zone_items(html)
         if zone_items:
+            for item in zone_items:
+                product_id = str(item.get("product_id") or "")
+                image_urls = _merged_image_urls(str(item.get("image") or ""), dom_images.get(product_id))
+                if image_urls:
+                    item["image"] = image_urls[0]
+                item["images"] = image_urls
             result["items"] = zone_items
             result["status"] = ParseStatus.OK_ZONE
             return result
         fallback = ldjson_item_list(html)
         if fallback:
+            for item in fallback:
+                product_id = str(item.get("product_id") or "")
+                image_urls = _merged_image_urls(str(item.get("image") or ""), dom_images.get(product_id))
+                if image_urls:
+                    item["image"] = image_urls[0]
+                item["images"] = image_urls
             result["items"] = fallback
             result["status"] = ParseStatus.OK_LDJSON_ONLY
             return result
