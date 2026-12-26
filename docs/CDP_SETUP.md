@@ -205,6 +205,8 @@ payload shape and the connector needs updating.
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `CHROME_CDP_WS_ENDPOINT` | unset | Optional direct remote `wss://` CDP endpoint (experimental Cloudflare Browser Run mode); when set, local Chrome autostart is disabled |
+| `CHROME_CDP_AUTH_TOKEN` | unset | Bearer token sent only in the WebSocket Authorization header for the remote endpoint; required when `CHROME_CDP_WS_ENDPOINT` is set |
 | `CHROME_CDP_PORT` | `9222` | Debugging port (`auto` explicitly enables free-port fallback) |
 | `CHROME_CDP_PORT_FALLBACK` | `1` | When `9222` is held by another program on loopback and `CHROME_CDP_PORT` is not pinned to a specific number, automatically reuse a verified ready port from `SCRAPING_PROFILE/.cdp-port.json` or launch on a free loopback port (never attaches to an unrelated Chrome profile); set `0` to disable |
 | `CHROME_CDP_PORT_RANGE` | `9223..9232` | Candidate loopback fallback port range (falls back to an OS ephemeral port if all candidates are busy) |
