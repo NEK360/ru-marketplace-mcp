@@ -155,19 +155,8 @@ def _iter_tags(html: str) -> Iterator[str]:
             return
 
 
-# Product images in the public SERP are also present in the rendered DOM. The
-# anonymous zone payload does not contain them, and schema.org ItemList images
-# can be absedef _search_images_by_product_id(html: str) -> dict[str, list[str]]:
+def _search_images_by_product_id(html: str) -> dict[str, list[str]]:
     return _extract_search_images_by_product_id(html, _iter_tags)
-
-
-ary, *(additional or [])]:
-        safe = _safe_yandex_image_url(candidate)
-        if safe and safe not in result:
-            result.append(safe)
-        if len(result) >= 8:
-            break
-    return result
 
 
 # Visible copy shown when a query genuinely matched nothing. Distinguishing "no
