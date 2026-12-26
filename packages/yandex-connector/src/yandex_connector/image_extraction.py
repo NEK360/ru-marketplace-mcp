@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import html as _html
 import re
-from collections.abc import Callable, Iterable
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -99,7 +98,7 @@ def _best_image_from_img_tag(tag: str) -> str:
 
 
 def search_images_by_product_id(
-    html: str, iter_tags: Callable[[str], Iterable[str]]
+    html: str, iter_tags: Any
 ) -> dict[str, list[str]]:
     """Collect up to eight real image URLs for each product linked from a SERP card."""
     images: dict[str, list[str]] = {}
