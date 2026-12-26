@@ -165,6 +165,14 @@ else:
 
 _PORT_STATE_LOCK = threading.Lock()
 
+# Cloudflare Browser Run creates a browser session when the WebSocket is opened.
+# Keep one authenticated connection per API process instead of acquiring a new
+# session for every marketplace tool call (the free tier rate-limits acquisitions).
+_REMOTE_PLAYWRIGHT_MANAGER: Any = None
+_REMOTE_BROWSER: Browser | None = None
+_REMOTE_BROWSER_LOOP: asyncio.AbstractEventLoop | None = None
+_REMOTE_BROWSER_LOCK: asyncio.Lock | None = None
+
 
 def _remote_cdp_headers() -> dict[str, str]:
     """Return the remote CDP authentication header; never log or embed the token in URLs."""
@@ -711,9 +719,54 @@ async def get_browser() -> AsyncIterator[Browser]:
         yield browser
 
 
+async def _get_remote_browser() -> Browser:
+    """Acquire one authenticated remote browser session and reuse it across tool calls."""
+    global _REMOTE_PLAYWRIGHT_MANAGER, _REMOTE_BROWSER, _REMOTE_BROWSER_LOOP, _REMOTE_BROWSER_LOCK
+
+    loop = asyncio.get_running_loop()
+    if _REMOTE_BROWSER_LOOP is not None and _REMOTE_BROWSER_LOOP is not loop:
+        raise RuntimeError("the shared remote Browser Run session is bound to another event loop")
+    if _REMOTE_BROWSER_LOCK is None:
+        _REMOTE_BROWSER_LOCK = asyncio.Lock()
+        _REMOTE_BROWSER_LOOP = loop
+
+    async with _REMOTE_BROWSER_LOCK:
+        if _REMOTE_BROWSER is not None and _REMOTE_BROWSER.is_connected():
+            return _REMOTE_BROWSER
+
+        if _REMOTE_PLAYWRIGHT_MANAGER is not None:
+            try:
+                await _REMOTE_PLAYWRIGHT_MANAGER.__aexit__(None, None, None)
+            except Exception:
+                pass
+            _REMOTE_PLAYWRIGHT_MANAGER = None
+            _REMOTE_BROWSER = None
+
+        manager = async_playwright()
+        playwright = await manager.start()
+        try:
+            browser = await playwright.chromium.connect_over_cdp(
+                CDP_URL,
+                headers=_remote_cdp_headers(),
+                timeout=10_000,
+            )
+        except Exception:
+            await manager.__aexit__(None, None, None)
+            raise
+
+        _REMOTE_PLAYWRIGHT_MANAGER = manager
+        _REMOTE_BROWSER = browser
+        _REMOTE_BROWSER_LOOP = loop
+        return browser
+
+
 @asynccontextmanager
 async def _attach_browser() -> AsyncIterator[Browser]:
-    """Attach after readiness has been checked, without starting Chrome."""
+    """Attach to local Chrome or reuse the process-wide authenticated remote session."""
+    if _REMOTE_CDP_MODE:
+        yield await _get_remote_browser()
+        return
+
     async with async_playwright() as p:
         try:
             browser = await p.chromium.connect_over_cdp(
