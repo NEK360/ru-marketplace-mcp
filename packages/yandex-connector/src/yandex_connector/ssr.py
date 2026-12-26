@@ -1068,6 +1068,15 @@ def parse_search(html: str) -> dict[str, Any]:
         title_node = _as_dict(payload.get("title"))
         gallery = _as_dict(payload.get("gallery"))
         media = _as_list(gallery.get("mediaItems"))
+        media_images = [
+            _picture_url(_as_dict(entry).get("picture"))
+            for entry in media
+            if isinstance(entry, dict)
+        ]
+        image_urls = _merged_image_urls(
+            media_images[0] if media_images else "",
+            [*media_images[1:], *dom_images.get(str(product_id), [])],
+        )
 
         row = {
             "product_id": str(product_id) if product_id is not None else None,
@@ -1087,7 +1096,8 @@ def parse_search(html: str) -> dict[str, Any]:
             "in_stock": delivery.get("inStock") if isinstance(delivery.get("inStock"), bool) else None,
             "is_express": bool(delivery.get("isExpress")),
             "url": _absolute_url((_as_dict(place.get("urls"))).get("direct"), product_id, product.get("slug")),
-            "image": _picture_url((media[0] or {}).get("picture") if media else None),
+            "image": image_urls[0] if image_urls else "",
+            "images": image_urls,
             "source": "ssr",
         }
         # The raw text of money the shared parser refused, so the connector can
@@ -1262,6 +1272,10 @@ def parse_card(html: str) -> dict[str, Any]:
     if not stars:
         stars = _stars_from_distribution(reviews_collection.get("distribution"))
 
+    card_image_urls = _merged_image_urls(
+        str(fallback.get("image") or ""),
+        _search_images_by_product_id(html).get(str(product_id or "")),
+    )
     result = {
         "status": ParseStatus.OK,
         "product_id": str(product_id) if product_id else "",
@@ -1269,7 +1283,8 @@ def parse_card(html: str) -> dict[str, Any]:
         "title": str(title_node.get("title") or fallback.get("title") or ""),
         "brand": str(vendor_node.get("name") or fallback.get("brand") or ""),
         "description": str(fallback.get("description") or ""),
-        "image": str(fallback.get("image") or ""),
+        "image": card_image_urls[0] if card_image_urls else "",
+        "images": card_image_urls,
         "seller": str(shop_info.get("shopName") or shop_info.get("name") or business_stats.get("shopName") or ""),
         # The everyday price is the explicit regular price, never the
         # subscriber amount: a card without one has an unknown everyday price.
