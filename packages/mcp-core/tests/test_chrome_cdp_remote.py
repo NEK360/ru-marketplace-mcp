@@ -5,9 +5,8 @@ These tests do not create a Cloudflare session or contact external services.
 
 from __future__ import annotations
 
-from contextlib import asynccontextmanager
-
 import pytest
+from contextlib import asynccontextmanager
 
 from mcp_core.transport import cdp_probe, chrome_cdp
 
@@ -54,7 +53,14 @@ def test_remote_cdp_config_requires_a_separate_bearer_token() -> None:
         chrome_cdp._remote_cdp_config({"CHROME_CDP_WS_ENDPOINT": ENDPOINT})
 
 
-@pytest.mark.parametrize("token", ["contains\\nnewline", "contains\\rcarriage-return", "contains\\x7fdelete"])
+@pytest.mark.parametrize(
+    "token",
+    [
+        "contains" + chr(10) + "newline",
+        "contains" + chr(13) + "carriage-return",
+        "contains" + chr(127) + "delete",
+    ],
+)
 def test_remote_cdp_config_rejects_control_characters_in_bearer_token(token: str) -> None:
     with pytest.raises(ValueError, match="control characters"):
         chrome_cdp._remote_cdp_config(
