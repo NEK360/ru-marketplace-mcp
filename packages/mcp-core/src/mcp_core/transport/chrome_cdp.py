@@ -92,11 +92,8 @@ from mcp_core.transport import cdp_port, nav_guard
 from mcp_core.transport.cdp_budget import HostRefusingError, Slot, navigation_budget
 from mcp_core.transport.cdp_probe import CdpPortState, CdpProbe, held_port_advice, probe_cdp_port
 from mcp_core.transport.raw_targets import close_target
-from mcp_core.transport.remote_cdp import (
-    PlaywrightBrowserCdpChannel as _PlaywrightBrowserCdpChannel,
-    RemoteBrowserSession,
-    remote_cdp_config as _remote_cdp_config,
-)
+from mcp_core.transport.remote_cdp import RemoteBrowserSession, remote_cdp_config as _remote_cdp_config
+from mcp_core.transport import cdp_status
 
 # websockets ships with the cdp extra; stay importable without it (the raw-CDP
 # fallback raises a clear error instead).
@@ -1250,36 +1247,7 @@ async def current_page_url(page: PageLike) -> str:
 # another window, and no human can reach it.
 _OFFSCREEN_LIMIT = -10000
 
-# Where `browser show` puts the window, and how small a window may stay: a
-# window too small to work in is resized to a usable one instead.
-_SHOW_LEFT = 80
-_SHOW_TOP = 40
-_SHOW_MIN_WIDTH = 800
-_SHOW_MIN_HEIGHT = 600
-_SHOW_FALLBACK_WIDTH = 1280
-_SHOW_FALLBACK_HEIGHT = 900
-
-
-def _is_off_screen(bounds: Mapping[str, Any]) -> bool:
-    """True when the window sits at the off-screen position the launcher uses."""
-    left = bounds.get("left")
-    top = bounds.get("top")
-    if not isinstance(left, (int, float)) or isinstance(left, bool):
-        left = 0
-    if not isinstance(top, (int, float)) or isinstance(top, bool):
-        top = 0
-    return left <= _OFFSCREEN_LIMIT or top <= _OFFSCREEN_LIMIT
-
-
-def _window_state(bounds: Mapping[str, Any]) -> str:
-    """Name the window state an operator can act on: visible, off-screen, minimized."""
-    if bounds.get("windowState") == "minimized":
-        return "minimized"
-    if _is_off_screen(bounds):
-        return "off-screen"
-    return "visible"
-
-
+from mcp_core.transport.cdp_status import is_off_screen as _is_off_screen
 async def _move_window_on_screen(
     send: Callable[[str, dict[str, Any] | None], Awaitable[Any]],
     window_id: int,
@@ -1376,191 +1344,19 @@ async def _browser_cdp_channel() -> AsyncIterator[_RawCdpPage | _PlaywrightBrows
         yield _RawCdpPage(bws, "")
 
 
-def _cdp_unavailable_reason(probe: CdpProbe) -> str:
-    if probe.state is CdpPortState.HELD:
-        return held_port_advice(CDP_HOST, CDP_PORT)
-    return f"nothing answers on {CDP_HOST}:{CDP_PORT} ({probe.failure})"
-
-
 def cdp_endpoint_status(*, timeout_s: float = 2.0) -> dict[str, Any]:
-    """Read local CDP version and tab count without attaching or autostarting."""
-    if _REMOTE_CDP_SESSION is not None:
-        return {
-            "reachable": None,
-            "host": CDP_HOST,
-            "port": CDP_PORT,
-            "version": "remote Browser Run websocket configured",
-            "page_targets": None,
-            "reason": "use probe_session to verify the authenticated remote websocket",
-        }
-    probe = _probe_active_cdp(timeout_s=timeout_s)
-    report: dict[str, Any] = {
-        "reachable": False,
-        "host": CDP_HOST,
-        "port": CDP_PORT,
-        "version": None,
-        "page_targets": None,
-        "reason": None,
-    }
-    if probe.state is not CdpPortState.READY:
-        report["reason"] = _cdp_unavailable_reason(probe)
-        return report
-    report.update(reachable=True, version=probe.version)
-    report["page_targets"] = _page_target_count(path="/json/list", timeout_s=timeout_s)
-    if report["page_targets"] is None:
-        report["reason"] = "the target list could not be read; the version above is live"
-    return report
+    """Read local CDP status or report remote endpoint configuration."""
+    return cdp_status.cdp_endpoint_status(sys.modules[__name__], timeout_s=timeout_s)
 
 
 async def browser_status() -> dict[str, Any]:
     """Report local Chrome state or verify an authenticated remote Browser Run session."""
-    if _REMOTE_CDP_SESSION is not None:
-        result = await probe_session(timeout_s=15.0)
-        return {
-            **result,
-            "version": "remote Browser Run",
-            "page_targets": None,
-            "window": "not available for remote headless browser",
-        }
-    probe = await asyncio.to_thread(_probe_active_cdp, timeout_s=3.0)
-    report: dict[str, Any] = {
-        "reachable": False,
-        "host": CDP_HOST,
-        "port": CDP_PORT,
-        "version": None,
-        "page_targets": 0,
-        "window": "unknown",
-        "reason": None,
-    }
-    if probe.state is not CdpPortState.READY:
-        report.update(reason=_cdp_unavailable_reason(probe), port_conflict=probe.state is CdpPortState.HELD)
-        return report
-    report.update(reachable=True, version=probe.version)
-
-    try:
-        targets = _cdp_http_json("/json/list", timeout_s=3.0)
-    except _CDP_HTTP_ERRORS as exc:
-        # The endpoint answered, so the browser is up; only the tab list is
-        # missing, and that must not hide the version we already have.
-        report["page_targets"] = None
-        report["reason"] = f"the target list could not be read ({type(exc).__name__})"
-        return report
-    pages = _page_targets(targets)
-    report["page_targets"] = len(pages)
-    if not pages:
-        report["window"] = "no page target"
-        return report
-
-    try:
-        async with _browser_cdp_channel() as channel:
-            info = await channel._send("Browser.getWindowForTarget", {"targetId": pages[0].get("id")})
-    except Exception as exc:
-        # The facts above stand; only the window state is missing, and the
-        # reason says so instead of pretending the window is fine.
-        report["window"] = "unknown"
-        report["reason"] = redact_error_text(
-            f"the window state could not be read ({type(exc).__name__}: {str(exc)[:80]})"
-        )
-        return report
-    bounds = info.get("bounds", {}) if isinstance(info, dict) else {}
-    report["window"] = _window_state(bounds)
-    report["bounds"] = bounds
-    return report
-
-
-def _show_bounds(bounds: Mapping[str, Any]) -> dict[str, int]:
-    """The on-screen bounds for ``browser show``.
-
-    A window that is already big enough keeps its size; a smaller one is
-    resized to a size a human can log in with.
-    """
-    width = bounds.get("width")
-    height = bounds.get("height")
-    if (
-        isinstance(width, int)
-        and not isinstance(width, bool)
-        and isinstance(height, int)
-        and not isinstance(height, bool)
-        and width >= _SHOW_MIN_WIDTH
-        and height >= _SHOW_MIN_HEIGHT
-    ):
-        return {"left": _SHOW_LEFT, "top": _SHOW_TOP, "width": width, "height": height}
-    return {
-        "left": _SHOW_LEFT,
-        "top": _SHOW_TOP,
-        "width": _SHOW_FALLBACK_WIDTH,
-        "height": _SHOW_FALLBACK_HEIGHT,
-    }
+    return await cdp_status.browser_status(sys.modules[__name__])
 
 
 async def show_browser_window(target_id: str | None = None) -> dict[str, Any]:
-    """Bring local scraping Chrome on-screen; remote headless browsers have no local window.
-
-    Without ``target_id`` the first page target is shown; ``unblock`` passes
-    the target of the tab it just opened so the human lands on that page.
-    The window is un-minimized, moved on-screen (keeping its size when it is
-    big enough to work in) and the target activated. No page is opened and no
-    website is requested: only browser-level CDP commands are sent.
-    """
-    if _REMOTE_CDP_SESSION is not None:
-        return {
-            "ok": False,
-            "reachable": True,
-            "reason": "Browser Run is headless and has no local window to show",
-        }
-    probe = await asyncio.to_thread(_probe_active_cdp, timeout_s=3.0)
-    if probe.state is not CdpPortState.READY:
-        held = probe.state is CdpPortState.HELD
-        return {"ok": False, "reachable": False, "port_conflict": held, "reason": _cdp_unavailable_reason(probe)}
-    if target_id is None:
-        try:
-            targets = _cdp_http_json("/json/list", timeout_s=3.0)
-        except _CDP_HTTP_ERRORS as exc:
-            return {
-                "ok": False,
-                "reachable": True,
-                "reason": f"the target list could not be read ({type(exc).__name__})",
-            }
-        pages = _page_targets(targets)
-        if not pages:
-            return {
-                "ok": False,
-                "reachable": True,
-                "reason": "the scraping Chrome has no page target to show",
-            }
-        target_id = pages[0].get("id")
-
-    try:
-        async with _browser_cdp_channel() as channel:
-            info = await channel._send("Browser.getWindowForTarget", {"targetId": target_id})
-            window_id = info["windowId"]
-            bounds = info.get("bounds", {}) if isinstance(info, dict) else {}
-            on_screen = _show_bounds(bounds)
-            # Windows does not let a background process raise a window that is
-            # already open behind others: moving and activating it leaves it
-            # hidden. Restoring a minimized window does bring it up (seen live
-            # on 2026-10-30), so an open window is minimized first.
-            if bounds.get("windowState") != "minimized":
-                await channel._send(
-                    "Browser.setWindowBounds", {"windowId": window_id, "bounds": {"windowState": "minimized"}}
-                )
-            await _move_window_on_screen(channel._send, window_id, bounds, on_screen, force=True)
-            await channel._send("Target.activateTarget", {"targetId": target_id})
-    except Exception as exc:
-        # The browser answered but the window could not be moved: say why
-        # instead of failing with a traceback in front of the operator.
-        return {
-            "ok": False,
-            "reachable": True,
-            "reason": redact_error_text(f"the window could not be moved ({type(exc).__name__}: {str(exc)[:80]})"),
-        }
-    return {
-        "ok": True,
-        "reachable": True,
-        "target_id": target_id,
-        "window_id": window_id,
-        "bounds": on_screen,
-    }
+    """Bring a local scraping Chrome target on-screen without opening a website."""
+    return await cdp_status.show_browser_window(sys.modules[__name__], target_id)
 
 
 async def open_tabs(urls: list[str]) -> dict[str, Any]:
