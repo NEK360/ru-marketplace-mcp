@@ -272,17 +272,20 @@ when the daily allowance or session limits are reached.
 
 This remote mode uses one shared Playwright connection per API process:
 marketplace calls reuse the same browser session and create separate tabs rather
-than acquiring a new Browser Run session for every source. This avoids hitting
-the free tier's session-creation rate limit during parallel searches. The
-session is kept alive for up to ten minutes of inactivity by the example URL;
-Cloudflare can still expire it or enforce its daily runtime quota.
+than acquiring a new Browser Run session for every source. Browser-level tab
+commands also reuse that connection. This avoids hitting the free tier's
+session-creation rate limit during parallel searches. The session uses
+Cloudflare's default 60-second inactivity timeout unless the endpoint query is
+changed; Cloudflare can still expire it or enforce its daily runtime quota.
 
 If Playwright cannot attach, the local Chrome raw-HTTP fallback is intentionally
 not attempted, because Browser Run does not expose Chrome's local `/json`
-discovery endpoints through this direct WebSocket interface. A CAPTCHA or site
-challenge is still a site-side result; this integration does not solve or bypass
-it. Remote headless sessions also cannot be manually shown with the local
-`browser show` command.
+discovery endpoints through this direct WebSocket interface. The specialized
+owned-popup raw-CDP flow (currently required by AliExpress item opening) is not
+supported in this experimental remote mode. Other raw popup-dependent source
+paths may therefore remain unavailable. A CAPTCHA or site challenge is still a
+site-side result; this integration does not solve or bypass it. Remote headless
+sessions also cannot be manually shown with the local `browser show` command.
 
 ### Optional Ozon compatibility on Linux
 
