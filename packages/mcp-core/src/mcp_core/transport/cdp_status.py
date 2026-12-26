@@ -7,7 +7,7 @@ these diagnostic functions separate without creating a circular import.
 # PURPOSE: Report local or remote CDP status and control the local browser window.
 # SCOPE: Reachability reports, local target/window state, and operator-facing browser show action.
 # DEPENDS: mcp_core.transport.cdp_probe; stdlib typing and collections.abc.
-# LINKS: M-CHROME-CDP; M-CDP-STATUS; R-CDP-PORT-OWNER; R-CDP-SIM-S4.
+# LINKS: M-CHROME-CDP; M-CDP-PROBE; R-CDP-PORT-OWNER; R-CDP-SIM-S4.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # cdp_unavailable_reason: Explain why the configured local CDP endpoint cannot be reached.
