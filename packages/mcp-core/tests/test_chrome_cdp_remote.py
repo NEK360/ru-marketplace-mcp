@@ -92,36 +92,47 @@ def test_remote_browser_ws_url_is_used_without_local_http_discovery(monkeypatch:
 
 
 @pytest.mark.asyncio
-async def test_playwright_remote_attach_sends_bearer_header(monkeypatch: pytest.MonkeyPatch) -> None:
-    captured: dict[str, object] = {}
+async def test_remote_browser_session_is_authenticated_and_reused(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {"connect_count": 0}
 
     class FakeBrowser:
-        async def close(self) -> None:
-            return None
+        def is_connected(self) -> bool:
+            return True
 
     class FakeChromium:
         async def connect_over_cdp(self, endpoint: str, **kwargs: object) -> FakeBrowser:
             captured["endpoint"] = endpoint
             captured.update(kwargs)
+            captured["connect_count"] = int(captured["connect_count"]) + 1
             return FakeBrowser()
 
     class FakePlaywright:
         chromium = FakeChromium()
 
-    @asynccontextmanager
-    async def fake_async_playwright():
-        yield FakePlaywright()
+    class FakeManager:
+        async def start(self) -> FakePlaywright:
+            return FakePlaywright()
 
-    monkeypatch.setattr(chrome_cdp, "async_playwright", fake_async_playwright)
+        async def __aexit__(self, *_args: object) -> None:
+            return None
+
+    monkeypatch.setattr(chrome_cdp, "async_playwright", lambda: FakeManager())
     monkeypatch.setattr(chrome_cdp, "_REMOTE_CDP_MODE", True)
     monkeypatch.setattr(chrome_cdp, "CDP_URL", ENDPOINT)
     monkeypatch.setattr(chrome_cdp, "_REMOTE_CDP_AUTH_TOKEN", TOKEN)
+    monkeypatch.setattr(chrome_cdp, "_REMOTE_PLAYWRIGHT_MANAGER", None)
+    monkeypatch.setattr(chrome_cdp, "_REMOTE_BROWSER", None)
+    monkeypatch.setattr(chrome_cdp, "_REMOTE_BROWSER_LOOP", None)
+    monkeypatch.setattr(chrome_cdp, "_REMOTE_BROWSER_LOCK", None)
 
-    async with chrome_cdp._attach_browser():
-        pass
+    async with chrome_cdp._attach_browser() as first:
+        assert first.is_connected()
+    async with chrome_cdp._attach_browser() as second:
+        assert second is first
 
     assert captured["endpoint"] == ENDPOINT
     assert captured["headers"] == {"Authorization": f"Bearer {TOKEN}"}
+    assert captured["connect_count"] == 1
     assert TOKEN not in str(captured["endpoint"])
 
 
