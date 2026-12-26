@@ -1415,14 +1415,36 @@ async def reveal_owned_page(page: PageLike) -> bool:
                 pass
 
 
+class _PlaywrightBrowserCdpChannel:
+    """Browser-level CDP commands over the shared Playwright connection."""
+
+    def __init__(self, session: Any) -> None:
+        self._session = session
+
+    async def _send(self, method: str, params: dict[str, Any] | None = None) -> Any:
+        return await self._session.send(method, params or {})
+
+
 @asynccontextmanager
-async def _browser_cdp_channel() -> AsyncIterator[_RawCdpPage]:
+async def _browser_cdp_channel() -> AsyncIterator[_RawCdpPage | _PlaywrightBrowserCdpChannel]:
     """A browser-level CDP channel: commands that need no owned page.
 
     The same raw-CDP machinery the tab fallback uses, pointed at the browser's
     own websocket. No target is created, no tab is opened and no page is
     navigated: only browser-level commands are sent over it.
     """
+    if _REMOTE_CDP_MODE:
+        async with _attach_browser() as browser:
+            session = await browser.new_browser_cdp_session()
+            try:
+                yield _PlaywrightBrowserCdpChannel(session)
+            finally:
+                try:
+                    await asyncio.wait_for(session.detach(), timeout=_RAW_CONNECT_TIMEOUT_S)
+                except Exception:
+                    pass
+        return
+
     if _websockets is None:
         raise RuntimeError("the browser-level CDP commands need the 'websockets' package (cdp extra)")
     browser_ws = _browser_ws_url()
@@ -1894,6 +1916,10 @@ async def _raw_owned_popup(opener: PageLike, url: str, *, allowed_hosts: Collect
       arrives after a failed or cancelled open.
     The caller validates the item URL's shape before calling.
     """
+    if _REMOTE_CDP_MODE:
+        raise TransportDownError(
+            "this source requires the owned raw-CDP popup flow, which is not supported by remote Browser Run mode"
+        )
     if not isinstance(opener, _RawCdpPage) or not opener._target_id:
         raise TypeError("open_owned_popup needs an owned raw-CDP page")
     _check_final_host(url, allowed_hosts)
