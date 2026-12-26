@@ -115,6 +115,10 @@ async def _search_yandex(query: str, limit: int) -> list[MarketOffer]:
         decision = decide_conditional_price(
             "yandex_market", item.product_id, item.price_rub, item.price_with_plus, "subscription"
         )
+        images = list(getattr(item, "images", None) or [])
+        image = getattr(item, "image", "") or ""
+        if image and image not in images:
+            images.insert(0, image)
         batch.append(
             MarketOffer(
                 source="yandex_market",
@@ -133,7 +137,8 @@ async def _search_yandex(query: str, limit: int) -> list[MarketOffer]:
                 rating_count=item.rating_count,
                 in_stock=item.in_stock,
                 url=item.url,
-                image_url=getattr(item, "image", ""),
+                image_url=image or (images[0] if images else ""),
+                images=images,
             )
         )
         if decision.note:
