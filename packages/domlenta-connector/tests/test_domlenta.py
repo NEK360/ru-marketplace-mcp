@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-
-import httpx
 from typing import Any
 
+import httpx
 import pytest
 from domlenta_connector import parser, server
 from fastmcp.exceptions import ToolError
