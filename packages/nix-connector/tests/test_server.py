@@ -87,7 +87,7 @@ def stub_get_bytes(
     return calls
 
 
-@pytest.mark.req("R-NIX-CONNECTOR.anonymous-cookie-bootstrap")
+@pytest.mark.req("R-NIX-CONNECTOR.isolation", "R-NAV-HOSTS")
 async def test_cookie_bootstrap_accepts_same_host_302_when_session_cookie_is_issued(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -106,7 +106,7 @@ async def test_cookie_bootstrap_accepts_same_host_302_when_session_cookie_is_iss
     assert calls == [f"{server.SITE_BASE}/include/footer2.php"]
 
 
-@pytest.mark.req("R-NIX-CONNECTOR.anonymous-cookie-bootstrap")
+@pytest.mark.req("R-NIX-CONNECTOR.isolation", "R-NAV-HOSTS")
 @pytest.mark.parametrize(
     ("location", "issue_cookie"),
     [
