@@ -121,7 +121,7 @@ def test_kopeck_conversion_diy_units_and_oos_clearing() -> None:
     assert hi_club["club_price_rub"] is None
 
 
-@pytest.mark.req("R-DOMLENTA-CONNECTOR.transport")
+@pytest.mark.req("R-DOMLENTA-CONNECTOR.search")
 async def test_post_follows_one_same_host_canonical_redirect_preserving_body() -> None:
     calls: list[httpx.Request] = []
     payload = {"filter": {"query": "кроссовки"}}
@@ -147,7 +147,7 @@ async def test_post_follows_one_same_host_canonical_redirect_preserving_body() -
     assert calls[1].url.path.rstrip("/") == calls[0].url.path.rstrip("/")
 
 
-@pytest.mark.req("R-NAV-HOSTS.invariant", "R-DOMLENTA-CONNECTOR.transport")
+@pytest.mark.req("R-NAV-HOSTS.invariant", "R-DOMLENTA-CONNECTOR.search")
 async def test_post_refuses_off_host_redirect_without_following() -> None:
     calls: list[httpx.Request] = []
 
