@@ -983,11 +983,11 @@ def parse_search(html: str) -> dict[str, Any]:
     for place in places:
         if not isinstance(place, dict):
             continue
-        product_id = place.get("productId")
+        product_id_raw = place.get("productId")
         snippet_id = place.get("productSnippetId")
         # Dedupe by snippet: one product can appear several times as different
         # offers, and the snippet is the on-screen position.
-        key = snippet_id or (product_id, place.get("id"))
+        key = snippet_id or (product_id_raw, place.get("id"))
         if key in seen:
             continue
         seen.add(key)
@@ -1007,7 +1007,7 @@ def parse_search(html: str) -> dict[str, Any]:
             offer_candidate = offers.get(snippet_id[len("prime-") :])
             offer = offer_candidate if isinstance(offer_candidate, dict) else {}
 
-        product = products.get(str(product_id)) if product_id is not None else None
+        product = products.get(str(product_id_raw)) if product_id_raw is not None else None
         product = product if isinstance(product, dict) else {}
 
         price_node = _as_dict(payload.get("price"))
@@ -1075,11 +1075,11 @@ def parse_search(html: str) -> dict[str, Any]:
         media_images = [_picture_url(_as_dict(entry).get("picture")) for entry in media if isinstance(entry, dict)]
         image_urls = _merged_image_urls(
             media_images[0] if media_images else "",
-            [*media_images[1:], *dom_images.get(str(product_id), [])],
+            [*media_images[1:], *dom_images.get(str(product_id_raw), [])],
         )
 
         row = {
-            "product_id": str(product_id) if product_id is not None else None,
+            "product_id": str(product_id_raw) if product_id_raw is not None else None,
             "sku_id": offer.get("skuId"),
             "title": title_node.get("value") or titles.get("raw") or offer_titles.get("raw") or "",
             "brand": (vendor or {}).get("name") or "",
@@ -1095,7 +1095,7 @@ def parse_search(html: str) -> dict[str, Any]:
             "rating_count": _to_int(rating_node.get("ratingCount")),
             "in_stock": delivery.get("inStock") if isinstance(delivery.get("inStock"), bool) else None,
             "is_express": bool(delivery.get("isExpress")),
-            "url": _absolute_url((_as_dict(place.get("urls"))).get("direct"), product_id, product.get("slug")),
+            "url": _absolute_url((_as_dict(place.get("urls"))).get("direct"), product_id_raw, product.get("slug")),
             "image": image_urls[0] if image_urls else "",
             "images": image_urls,
             "source": "ssr",
