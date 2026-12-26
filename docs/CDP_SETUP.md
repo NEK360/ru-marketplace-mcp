@@ -239,7 +239,6 @@ AliExpress selfchecks keep their 90-second outer limit. A larger navigation sett
 does not override those ceilings. If a normal page needs more time, increase the
 appropriate budgets rather than blocking the site's anti-bot resources.
 
-
 ### Cloudflare Browser Run (experimental, free quota)
 
 The MCP transport can optionally connect to a remote authenticated CDP endpoint.
