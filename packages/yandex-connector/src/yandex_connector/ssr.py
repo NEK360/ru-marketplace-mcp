@@ -165,7 +165,7 @@ _TAG_NAME_RE = re.compile(r"^<\s*(/?)\s*([a-z][a-z0-9:-]*)", re.IGNORECASE)
 def _tag_attribute(tag: str, name: str) -> str:
     """Read one quoted or unquoted HTML attribute from a tag already tokenised by _iter_tags."""
     pattern = re.compile(
-        r"\b" + re.escape(name) + r"\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))",
+        r"(?:^|\s)" + re.escape(name) + r"\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))",
         re.IGNORECASE,
     )
     match = pattern.search(tag)
@@ -195,13 +195,17 @@ def _safe_yandex_image_url(value: str) -> str:
         candidate = "https://" + candidate[len("http://") :]
     if not candidate or len(candidate) > 2048:
         return ""
-    parsed = urlsplit(candidate)
+    try:
+        parsed = urlsplit(candidate)
+        port = parsed.port
+    except ValueError:
+        return ""
     if (
         parsed.scheme != "https"
         or parsed.hostname not in _YANDEX_IMAGE_HOSTS
         or parsed.username
         or parsed.password
-        or parsed.port
+        or port
         or not parsed.path
     ):
         return ""
