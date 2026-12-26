@@ -8,7 +8,7 @@ session-creation limits.
 # PURPOSE: Manage an authenticated Cloudflare Browser Run CDP session.
 # SCOPE: Strict endpoint/token validation, Bearer headers, one shared Playwright connection and browser-level CDP commands.
 # DEPENDS: Playwright; stdlib asyncio,os,re,contextlib,collections.abc.
-# LINKS: M-CHROME-CDP; M-REMOTE-CDP; R-CDP-PORT-OWNER; R-CDP-SIM-S4.
+# LINKS: M-CHROME-CDP; R-CDP-PORT-OWNER; R-CDP-SIM-S4.
 # END_MODULE_CONTRACT
 # START_MODULE_MAP
 # remote_cdp_config: Validate the credential-free Cloudflare Browser Run WSS endpoint and separate API token.
