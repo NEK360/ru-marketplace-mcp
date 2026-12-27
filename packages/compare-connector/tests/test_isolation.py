@@ -199,6 +199,46 @@ async def test_hanging_source_cancels_cleanly_under_overall_budget_without_dropp
 
 
 @pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.compare-isolation")
+async def test_source_concurrency_limit_is_shared_across_simultaneous_comparisons(monkeypatch):
+    monkeypatch.setenv("BUYWISE_MAX_CONCURRENT_SOURCES", "2")
+    loop = asyncio.get_running_loop()
+    isolation._SOURCE_LIMITERS.pop(loop, None)
+
+    active = 0
+    maximum = 0
+    two_active = asyncio.Event()
+    release = asyncio.Event()
+
+    async def runner(name: str):
+        nonlocal active, maximum
+        active += 1
+        maximum = max(maximum, active)
+        if active == 2:
+            two_active.set()
+        try:
+            await release.wait()
+            return isolation._format_success_outcome(
+                name, [], "2026-01-01T00:00:00Z", 1
+            )
+        finally:
+            active -= 1
+
+    first = asyncio.create_task(isolation.gather_sources(
+        ["first-a", "first-b", "first-c"], runner
+    ))
+    second = asyncio.create_task(isolation.gather_sources(
+        ["second-a", "second-b", "second-c"], runner
+    ))
+
+    await asyncio.wait_for(two_active.wait(), timeout=1.0)
+    assert active == 2
+    assert maximum == 2
+    release.set()
+    await asyncio.gather(first, second)
+    assert maximum == 2
+
+
+@pytest.mark.req("R-CACHE-AND-FAULT-ISOLATION.compare-isolation")
 async def test_unexpected_error_in_one_source_never_corrupts_sibling_offers_or_timestamps(monkeypatch):
     host_cooldowns().reset()
     monkeypatch.setattr(server, "OVERALL_TIMEOUT_S", None)

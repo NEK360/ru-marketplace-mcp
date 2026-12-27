@@ -35,7 +35,9 @@ from __future__ import annotations
 import asyncio
 import datetime
 import math
+import os
 import time
+import weakref
 from collections.abc import Awaitable, Callable, Sequence
 
 from mcp_core.errors import ErrorCode
@@ -57,6 +59,33 @@ __all__ = [
 ]
 
 _CANCEL_DRAIN_TIMEOUT_S = 1.0
+
+# Process-wide source fan-out ceiling. Key the limiter by event loop so tests
+# and embedded deployments using separate loops do not share asyncio objects.
+# The production MCP process has one loop, so this caps all concurrent searches.
+_DEFAULT_SOURCE_CONCURRENCY = 16
+_SOURCE_LIMITERS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = weakref.WeakKeyDictionary()
+
+
+def _configured_source_concurrency() -> int:
+    raw = os.environ.get("BUYWISE_MAX_CONCURRENT_SOURCES", "").strip()
+    if not raw:
+        return _DEFAULT_SOURCE_CONCURRENCY
+    try:
+        value = int(raw)
+    except ValueError:
+        return _DEFAULT_SOURCE_CONCURRENCY
+    return value if 1 <= value <= 64 else _DEFAULT_SOURCE_CONCURRENCY
+
+
+def _source_limiter() -> asyncio.Semaphore:
+    loop = asyncio.get_running_loop()
+    limiter = _SOURCE_LIMITERS.get(loop)
+    if limiter is None:
+        limiter = asyncio.Semaphore(_configured_source_concurrency())
+        _SOURCE_LIMITERS[loop] = limiter
+    return limiter
+
 
 
 def parse_optional_timeout(raw: str | None) -> float | None:
@@ -289,7 +318,8 @@ async def gather_sources(
     started = time.monotonic()
 
     async def _invoke(source_name: str) -> tuple[SourceOutcome, list[MarketOffer]]:
-        return await runner(source_name)
+        async with _source_limiter():
+            return await runner(source_name)
 
     for name in dict.fromkeys(names):
         skipped = preflight_outcome(name, cooldowns=cooldowns, budget=budget)
